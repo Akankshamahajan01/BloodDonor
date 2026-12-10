@@ -103,21 +103,18 @@ export default function DonorModal({ donor, onClose }) {
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
           <DetailRow label="Blood Group"    value={donor.bloodGroup} />
           <DetailRow label="Age"            value={donor.age ? `${donor.age} years` : "N/A"} />
-          <DetailRow label="Phone"          value={donor.phone || "N/A"} />
-          <DetailRow label="Email"          value={donor.email || "N/A"} />
+          {donor.phone && <DetailRow label="Phone" value={donor.phone} />}
+          {donor.email && <DetailRow label="Email" value={donor.email} />}
+          {!donor.phone && !donor.email && <p style={{ gridColumn: "1 / -1", color: "var(--grey)", fontSize: 13 }}>Sign in and open the donor profile to view contact details.</p>}
           <DetailRow label="Last Donation"  value={formatDate(donor.lastDonationDate)} />
           <DetailRow label="Location"       value={donor.location || "N/A"} />
         </div>
 
         {/* Action buttons */}
         <div style={{ marginTop: 28, display: "flex", gap: 12 }}>
-          <a
-            href={`tel:${donor.phone}`}
-            className="btn-primary"
-            style={{ flex: 1, justifyContent: "center" }}
-          >
-            📞 Contact Donor
-          </a>
+          {donor.phone ? (
+            <a href={`tel:${donor.phone}`} className="btn-primary" style={{ flex: 1, justifyContent: "center" }}>📞 Contact Donor</a>
+          ) : null}
           <button
             className="btn-outline"
             onClick={onClose}
