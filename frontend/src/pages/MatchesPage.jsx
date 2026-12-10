@@ -37,7 +37,7 @@ export default function MatchesPage() {
     );
   }
 
-  const scored = [...matches]
+  const scored = [...(Array.isArray(matches) ? matches : [])]
     .map((d) => ({ ...d, score: matchScore(d, request) }))
     .sort((a, b) => b.score - a.score);
 
