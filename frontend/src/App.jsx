@@ -46,6 +46,7 @@ import SearchPage        from "./pages/SearchPage";
 import RequestPage       from "./pages/RequestPage";
 import MatchesPage       from "./pages/MatchesPage";
 import DonorRequestsPage  from "./pages/DonorRequestsPage";
+import NotificationsPage   from "./pages/NotificationsPage";
 import DashboardPage     from "./pages/DashboardPage";
 import AboutPage         from "./pages/AboutPage";
 
@@ -124,6 +125,7 @@ function AppRoutes() {
         <Route path="/request"   element={<PrivateRoute><RequestPage /></PrivateRoute>} />
         <Route path="/matches"   element={<PrivateRoute><MatchesPage /></PrivateRoute>} />
         <Route path="/donor/requests" element={<PrivateRoute><DonorRequestsPage /></PrivateRoute>} />
+        <Route path="/notifications" element={<PrivateRoute><NotificationsPage /></PrivateRoute>} />
         <Route path="/dashboard" element={<PrivateRoute><DashboardPage /></PrivateRoute>} />
 
         {/* Catch-all — redirect unknown paths to home */}
