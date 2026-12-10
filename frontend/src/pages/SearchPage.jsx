@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import api, { API_ENDPOINTS }                               from "../services/api";
-import { getDonorsByBloodGroup, getNearbyHospitals, getCityFromCoords } from "../services/bloodApi";
+import { getNearbyHospitals, getCityFromCoords } from "../services/bloodApi";
 import { useAuth }     from "../context/AuthContext";
 import DonorCard       from "../components/DonorCard";
 import BloodPill       from "../components/BloodPill";
@@ -220,6 +220,14 @@ export default function SearchPage() {
     try {
       let backendDonors = [];
 
+      // Only real donor records registered in our database are used for emergency matching.
+      try {
+        const { data } = await api.get("/api/donors/search", { params: { bloodGroup: selectedGroup, location: form.location, limit: 100 } });
+        backendDonors = data.donors || [];
+      } catch (searchError) {
+        console.warn("Registered donor search unavailable:", searchError?.response?.data?.message || searchError.message);
+      }
+
       // Save request to backend + get backend-matched donors
       if (isLoggedIn) {
         try {
@@ -252,10 +260,7 @@ export default function SearchPage() {
         }
       }
 
-      // Also fetch from RandomUser API cache as a demo fallback.
-      const apiDonors = await getDonorsByBloodGroup(selectedGroup);
-
-      // Merge + deduplicate (backend donors have priority)
+      // Merge and deduplicate registered donor results only.
       const seen   = new Set();
       const merged = [];
 
@@ -265,7 +270,6 @@ export default function SearchPage() {
       }
 
       backendDonors.forEach(addUnique);
-      apiDonors.forEach(addUnique);
 
       // Sort: city match first → eligible first → rest
       merged.sort((a, b) => {
