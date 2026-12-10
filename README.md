@@ -175,22 +175,6 @@ Useful source files:
 - **Arsh Sohanpal**
 - **Yashu**
 
-## 🚀 Deployment (Render)
-
-A Render Blueprint is included in `render.yaml` and defines:
-- `bloodconnect-api`: Node/Express service from `backend/`
-- `bloodconnect-frontend`: static Vite site from `frontend/`, with SPA route rewrites
-
-To deploy:
-1. In Render, choose **New → Blueprint** and connect this repository.
-2. Review the two services created from `render.yaml`.
-3. Provide `MONGO_URI` for a MongoDB Atlas database.
-4. Provide SMTP and Twilio credentials if email/SMS delivery is required.
-5. Provide `VITE_GOOGLE_MAPS_API_KEY` for the frontend service. Enable Maps JavaScript API and Geocoding API, enable billing, and restrict the browser key to the deployed frontend domain.
-6. Deploy both services. The blueprint configures the frontend API URL and backend CORS origin for the default Render service names.
-
-Keep all credentials in Render environment settings. Never commit real secrets or paste them into source code. If you use different Render service names or a custom frontend domain, update `ALLOWED_ORIGINS` on the backend and `VITE_API_BASE_URL` on the frontend, then redeploy the frontend.
-
 ## 🔐 External service configuration
 
 | Feature | Required configuration |
