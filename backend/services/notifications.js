@@ -38,7 +38,7 @@ async function deliver({ request, donor, channel, recipient, message, subject })
   try {
     row = await Notification.findOneAndUpdate(
       { dedupeKey },
-      { $setOnInsert: { request: request._id, donor: donor?._id || null, recipient, channel, dedupeKey, status: "pending" } },
+      { $setOnInsert: { request: request._id, donor: donor?._id || null, recipient, channel, dedupeKey, status: "pending", message, subject: subject || "" } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
   } catch (error) {
@@ -47,6 +47,7 @@ async function deliver({ request, donor, channel, recipient, message, subject })
   }
   if (row.status === "sent") return "skipped";
   if (row.status === "pending" && row.attempts > 0) return "skipped";
+  if (row.attempts >= 5) return "failed";
   row.status = "pending";
   row.attempts += 1;
   await row.save();
@@ -69,23 +70,16 @@ async function deliver({ request, donor, channel, recipient, message, subject })
 async function retryNotification(row) {
   if (row.status !== "failed") return "skipped";
   if (row.attempts >= 5) throw new Error("Maximum notification attempts reached.");
-  const request = await require("../models/BloodRequest").findById(row.request);
-  if (!request) throw new Error("Original blood request no longer exists.");
-  let message;
-  let subject;
-  if (row.donor) {
-    message = `BloodConnect: ${request.bloodGroup} blood needed for ${request.patientName} at ${request.hospital}, ${request.location}. Log in to respond.`;
-    subject = `Blood request: ${request.bloodGroup}`;
-  } else {
-    const donor = await require("../models/Donor").findById(row.donor);
-    message = donor ? `${donor.name} has responded to your ${request.bloodGroup} blood request at ${request.hospital}.` : "A donor has responded to your blood request.";
-    subject = "A donor responded to your blood request";
-  }
   row.status = "pending";
   row.attempts += 1;
   await row.save();
   try {
-    const result = await sendMessage({ channel: row.channel, recipient: row.recipient, message, subject });
+    const result = await sendMessage({
+      channel: row.channel,
+      recipient: row.recipient,
+      message: row.message || "BloodConnect: There is an update about your blood request. Please log in to view details.",
+      subject: row.subject || "BloodConnect notification"
+    });
     row.status = "sent";
     row.sentAt = new Date();
     row.providerMessageId = result.messageId || result.sid || "";
@@ -117,7 +111,7 @@ async function notifyMatchedDonors(donors, request) {
 async function notifyRequester({ request, requester, donor, status }) {
   if (!requester?.email) return { status: "skipped" };
   const result = await deliver({
-    request, donor: null, channel: "email", recipient: requester.email,
+    request, donor, channel: "email", recipient: requester.email,
     subject: `Donor ${status} your blood request`,
     message: `${donor.name} has ${status} your ${request.bloodGroup} blood request at ${request.hospital}.`
   });
