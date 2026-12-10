@@ -5,6 +5,7 @@
 
 const BloodRequest = require("../models/BloodRequest");
 const Donor        = require("../models/Donor");
+const { notifyMatchedDonors } = require("../services/notifications");
 
 /* ── Blood-group compatibility matrix ──────────────────── */
 const COMPATIBILITY = {
@@ -78,9 +79,13 @@ exports.createRequest = async (req, res, next) => {
             }))
             .sort((a, b) => b.matchScore - a.matchScore);
 
+        // Best-effort alerts: notification failures must not cancel the blood request.
+        const notificationResults = await notifyMatchedDonors(matchingDonors, request);
+
         res.status(201).json({
             success: true,
             message: "Blood request submitted successfully",
+            notifications: notificationResults,
             request,
             matches: {
                 count:  matchingDonors.length,
