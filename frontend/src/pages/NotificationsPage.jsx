@@ -26,7 +26,11 @@ export default function NotificationsPage() {
     } finally { setLoading(false); }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const refreshId = window.setInterval(load, 20000);
+    return () => window.clearInterval(refreshId);
+  }, [load]);
 
   async function retry(id) {
     setBusy(id);
