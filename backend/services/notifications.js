@@ -32,8 +32,8 @@ async function sendMessage({ channel, recipient, message, subject }) {
   return client.messages.create({ body: message, from: process.env.TWILIO_PHONE_NUMBER, to });
 }
 
-async function deliver({ request, donor, channel, recipient, message, subject }) {
-  const dedupeKey = [request._id, donor?._id || "requester", channel, recipient.toLowerCase()].join(":");
+async function deliver({ request, donor, channel, recipient, message, subject, eventKey = "request" }) {
+  const dedupeKey = [request._id, donor?._id || "requester", eventKey, channel, recipient.toLowerCase()].join(":");
   let row;
   try {
     row = await Notification.findOneAndUpdate(
@@ -115,13 +115,13 @@ async function notifyRequester({ request, requester, donor, status }) {
 
   if (requester?.email) {
     results.push(await deliver({
-      request, donor, channel: "email", recipient: requester.email,
+      request, donor, eventKey: `response-${status}`, channel: "email", recipient: requester.email,
       subject, message
     }));
   }
   if (requester?.phone) {
     results.push(await deliver({
-      request, donor, channel: "sms", recipient: requester.phone,
+      request, donor, eventKey: `response-${status}`, channel: "sms", recipient: requester.phone,
       subject, message
     }));
   }
