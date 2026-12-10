@@ -46,7 +46,13 @@ async function deliver({ request, donor, channel, recipient, message, subject, e
     throw error;
   }
   if (row.status === "sent") return "skipped";
-  if (row.status === "pending" && row.attempts > 0) return "skipped";
+  // Recover a delivery left pending by a server crash, but avoid concurrent duplicate sends.
+  if (row.status === "pending" && row.attempts > 0) {
+    const pendingForMs = Date.now() - new Date(row.updatedAt || row.createdAt).getTime();
+    if (pendingForMs < 5 * 60 * 1000) return "skipped";
+    row.status = "failed";
+    await row.save();
+  }
   if (row.attempts >= 5) return "failed";
   row.status = "pending";
   row.attempts += 1;
