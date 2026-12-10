@@ -122,6 +122,7 @@ export default function SearchPage() {
   const [loading,    setLoading]    = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
   const [userCoordinates, setUserCoordinates] = useState(null);
+  const [radiusKm, setRadiusKm] = useState("10");
 
   // ── useState: error message ───────────────────────────────
   const [error, setError] = useState(null);
@@ -241,7 +242,7 @@ export default function SearchPage() {
             params: {
               lat: userCoordinates.lat,
               lng: userCoordinates.lng,
-              radiusKm: 25,
+              radiusKm: Number(radiusKm),
               bloodGroup: selectedGroup,
             },
           });
@@ -437,6 +438,15 @@ export default function SearchPage() {
             </form>
           </div>
 
+          <div className="form-group" style={{ marginTop: 16, maxWidth: 260 }}>
+            <label>Nearby search radius</label>
+            <select value={radiusKm} onChange={(e) => setRadiusKm(e.target.value)} style={{ width: "100%", padding: 12, borderRadius: 10 }}>
+              <option value="5">5 km</option>
+              <option value="10">10 km</option>
+              <option value="25">25 km</option>
+            </select>
+            <small>Distance is calculated only for registered donors who shared GPS coordinates.</small>
+          </div>
           <GoogleMapPreview query={[form.hospital, form.location].filter(Boolean).join(", ")} title="Hospital location" />
 
           {/* ── Results Section ── */}
@@ -458,11 +468,10 @@ export default function SearchPage() {
                 <div className="donor-cards-grid">
                   {/* DonorCard: donor object + nearCity passed as props */}
                   {donors.map((d) => (
-                    <DonorCard
-                      key={d._id || d.id}
-                      donor={d}
-                      nearCity={form.location}
-                    />
+                    <div>
+                      {Number.isFinite(d.distanceKm) && <p style={{ fontSize: 13, fontWeight: 700, color: "#0f766e", marginBottom: 6 }}>📍 {d.distanceKm} km away</p>}
+                      <DonorCard key={d._id || d.id} donor={d} nearCity={form.location} />
+                    </div>
                   ))}
                 </div>
               )}
