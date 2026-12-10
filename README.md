@@ -175,13 +175,43 @@ Useful source files:
 - **Arsh Sohanpal**
 - **Yashu**
 
+## 🚀 Deployment (Render)
+
+A Render Blueprint is included in `render.yaml` and defines:
+- `bloodconnect-api`: Node/Express service from `backend/`
+- `bloodconnect-frontend`: static Vite site from `frontend/`, with SPA route rewrites
+
+To deploy:
+1. In Render, choose **New → Blueprint** and connect this repository.
+2. Review the two services created from `render.yaml`.
+3. Provide `MONGO_URI` for a MongoDB Atlas database.
+4. Provide SMTP and Twilio credentials if email/SMS delivery is required.
+5. Provide `VITE_GOOGLE_MAPS_API_KEY` for the frontend service. Enable Maps JavaScript API and Geocoding API, enable billing, and restrict the browser key to the deployed frontend domain.
+6. Deploy both services. The blueprint configures the frontend API URL and backend CORS origin for the default Render service names.
+
+Keep all credentials in Render environment settings. Never commit real secrets or paste them into source code. If you use different Render service names or a custom frontend domain, update `ALLOWED_ORIGINS` on the backend and `VITE_API_BASE_URL` on the frontend, then redeploy the frontend.
+
+## 🔐 External service configuration
+
+| Feature | Required configuration |
+|---|---|
+| Database | MongoDB Atlas URI in `MONGO_URI`; allow Render's outbound access according to your Atlas network policy |
+| Authentication | Strong `JWT_SECRET` |
+| Email | SMTP host, port, username, password and sender |
+| SMS | Twilio Account SID, Auth Token and Twilio phone number |
+| Maps | Browser-restricted Google Maps JavaScript API key in `VITE_GOOGLE_MAPS_API_KEY` |
+
+Email and SMS are optional at startup. If not configured, delivery attempts are stored as failed and can be retried up to the configured five-attempt limit. Google Maps displays a configuration message until its key is supplied.
+
+## 🧪 Automated verification
+
+GitHub Actions runs the frontend production build and backend syntax/unit tests. The backend test suite also starts a temporary MongoDB service in CI and exercises persistence, unique notification deduplication, request creation, donor responses and notification records.
+
 ## 🔮 Possible Future Improvements
 
-- Real-time donor availability and notifications
+- Real-time donor availability and verification workflows
 - Hospital and blood-bank partnerships
-- Stronger donor verification and availability workflows
-- More detailed request tracking
-- Deployment monitoring and automated tests
+- More detailed request tracking and operational monitoring
 
 ## ❤️ Project Mission
 
