@@ -1,7 +1,127 @@
-const nodemailer=require("nodemailer");const twilio=require("twilio");const Notification=require("../models/Notification");
-function mailer(){if(!process.env.SMTP_HOST||!process.env.SMTP_USER||!process.env.SMTP_PASS)return null;return nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:Number(process.env.SMTP_PORT)===465,auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}})}
-function sms(){if(!process.env.TWILIO_ACCOUNT_SID||!process.env.TWILIO_AUTH_TOKEN||!process.env.TWILIO_PHONE_NUMBER)return null;return twilio(process.env.TWILIO_ACCOUNT_SID,process.env.TWILIO_AUTH_TOKEN)}
-async function deliver({request,donor,channel,recipient,message,subject}){const dedupeKey=[request._id,donor._id,channel,recipient].join(":");let row;try{row=await Notification.findOneAndUpdate({dedupeKey},{$setOnInsert:{request:request._id,donor:donor._id,recipient,channel,dedupeKey,status:"pending"}},{upsert:true,new:true,setDefaultsOnInsert:true})}catch(err){if(err.code===11000)return"skipped";throw err}if(row.status==="sent")return"skipped";for(let i=row.attempts;i<2;i++){try{row.attempts=i+1;await row.save();let result;if(channel==="email"){const client=mailer();if(!client)return"skipped";result=await client.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to:recipient,subject,text:message})}else{const client=sms();if(!client)return"skipped";const to=recipient.startsWith("+")?recipient:(process.env.SMS_DEFAULT_COUNTRY_CODE||"+91")+recipient;result=await client.messages.create({body:message,from:process.env.TWILIO_PHONE_NUMBER,to})}row.status="sent";row.sentAt=new Date();row.providerMessageId=result.messageId||result.sid||"";row.lastError="";await row.save();return"sent"}catch(err){row.status="failed";row.lastError=String(err.message||err).slice(0,1000);await row.save()}}return"failed"}
-async function notifyMatchedDonors(donors,request){const out={emailSent:0,smsSent:0,failed:0,skipped:0};const message=`BloodConnect: ${request.bloodGroup} blood needed for ${request.patientName} at ${request.hospital}, ${request.location}. Log in to respond.`;for(const donor of donors)for(const [channel,recipient]of[["email",donor.email],["sms",donor.phone]]){if(!recipient){out.skipped++;continue}const result=await deliver({request,donor,channel,recipient,message,subject:`Blood request: ${request.bloodGroup}`});if(result==="sent")out[channel==="email"?"emailSent":"smsSent"]++;else out[result==="failed"?"failed":"skipped"]++}return out}
-async function notifyRequester({request,requester,donor,status}){if(!requester?.email)return{status:"skipped"};const result=await deliver({request,donor,channel:"email",recipient:requester.email,subject:`Donor ${status} your blood request`,message:`${donor.name} has ${status} your ${request.bloodGroup} blood request at ${request.hospital}.`});return{status:result}}
-module.exports={notifyMatchedDonors,notifyRequester};
+const nodemailer = require("nodemailer");
+const twilio = require("twilio");
+const Notification = require("../models/Notification");
+
+function mailer() {
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT || 587),
+    secure: Number(process.env.SMTP_PORT) === 465,
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+  });
+}
+
+function smsClient() {
+  if (!process.env.TWILIO_ACCOUNT_SID || !process.env.TWILIO_AUTH_TOKEN || !process.env.TWILIO_PHONE_NUMBER) return null;
+  return twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+}
+
+async function sendMessage({ channel, recipient, message, subject }) {
+  if (channel === "email") {
+    const client = mailer();
+    if (!client) throw new Error("SMTP is not configured.");
+    return client.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to: recipient, subject: subject || "BloodConnect notification", text: message
+    });
+  }
+  const client = smsClient();
+  if (!client) throw new Error("Twilio is not configured.");
+  const to = recipient.startsWith("+") ? recipient : (process.env.SMS_DEFAULT_COUNTRY_CODE || "+91") + recipient;
+  return client.messages.create({ body: message, from: process.env.TWILIO_PHONE_NUMBER, to });
+}
+
+async function deliver({ request, donor, channel, recipient, message, subject }) {
+  const dedupeKey = [request._id, donor?._id || "requester", channel, recipient.toLowerCase()].join(":");
+  let row;
+  try {
+    row = await Notification.findOneAndUpdate(
+      { dedupeKey },
+      { $setOnInsert: { request: request._id, donor: donor?._id || null, recipient, channel, dedupeKey, status: "pending" } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+  } catch (error) {
+    if (error.code === 11000) return "skipped";
+    throw error;
+  }
+  if (row.status === "sent") return "skipped";
+  if (row.status === "pending" && row.attempts > 0) return "skipped";
+  row.status = "pending";
+  row.attempts += 1;
+  await row.save();
+  try {
+    const result = await sendMessage({ channel, recipient, message, subject });
+    row.status = "sent";
+    row.sentAt = new Date();
+    row.providerMessageId = result.messageId || result.sid || "";
+    row.lastError = "";
+    await row.save();
+    return "sent";
+  } catch (error) {
+    row.status = "failed";
+    row.lastError = String(error.message || error).slice(0, 1000);
+    await row.save();
+    return "failed";
+  }
+}
+
+async function retryNotification(row) {
+  if (row.status !== "failed") return "skipped";
+  if (row.attempts >= 5) throw new Error("Maximum notification attempts reached.");
+  const request = await require("../models/BloodRequest").findById(row.request);
+  if (!request) throw new Error("Original blood request no longer exists.");
+  let message;
+  let subject;
+  if (row.donor) {
+    message = `BloodConnect: ${request.bloodGroup} blood needed for ${request.patientName} at ${request.hospital}, ${request.location}. Log in to respond.`;
+    subject = `Blood request: ${request.bloodGroup}`;
+  } else {
+    const donor = await require("../models/Donor").findById(row.donor);
+    message = donor ? `${donor.name} has responded to your ${request.bloodGroup} blood request at ${request.hospital}.` : "A donor has responded to your blood request.";
+    subject = "A donor responded to your blood request";
+  }
+  row.status = "pending";
+  row.attempts += 1;
+  await row.save();
+  try {
+    const result = await sendMessage({ channel: row.channel, recipient: row.recipient, message, subject });
+    row.status = "sent";
+    row.sentAt = new Date();
+    row.providerMessageId = result.messageId || result.sid || "";
+    row.lastError = "";
+    await row.save();
+    return "sent";
+  } catch (error) {
+    row.status = "failed";
+    row.lastError = String(error.message || error).slice(0, 1000);
+    await row.save();
+    return "failed";
+  }
+}
+
+async function notifyMatchedDonors(donors, request) {
+  const out = { emailSent: 0, smsSent: 0, failed: 0, skipped: 0 };
+  const message = `BloodConnect: ${request.bloodGroup} blood needed for ${request.patientName} at ${request.hospital}, ${request.location}. Log in to respond.`;
+  for (const donor of donors) {
+    for (const [channel, recipient] of [["email", donor.email], ["sms", donor.phone]]) {
+      if (!recipient) { out.skipped++; continue; }
+      const result = await deliver({ request, donor, channel, recipient, message, subject: `Blood request: ${request.bloodGroup}` });
+      if (result === "sent") out[channel === "email" ? "emailSent" : "smsSent"]++;
+      else out[result === "failed" ? "failed" : "skipped"]++;
+    }
+  }
+  return out;
+}
+
+async function notifyRequester({ request, requester, donor, status }) {
+  if (!requester?.email) return { status: "skipped" };
+  const result = await deliver({
+    request, donor: null, channel: "email", recipient: requester.email,
+    subject: `Donor ${status} your blood request`,
+    message: `${donor.name} has ${status} your ${request.bloodGroup} blood request at ${request.hospital}.`
+  });
+  return { status: result };
+}
+
+module.exports = { notifyMatchedDonors, notifyRequester, retryNotification };
