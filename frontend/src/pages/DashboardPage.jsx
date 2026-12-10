@@ -166,6 +166,7 @@ export default function DashboardPage() {
               <Link to="/donor"  className="db-sid-link"><span>🩸</span> Donate Blood</Link>
               <Link to="/search" className="db-sid-link"><span>🔍</span> Search Donors</Link>
               <Link to="/donor/requests" className="db-sid-link"><span>📨</span> Active Requests</Link>
+              <Link to="/notifications" className="db-sid-link"><span>🔔</span> Notifications</Link>
               <Link to="/about"  className="db-sid-link"><span>ℹ️</span> About Us</Link>
             </nav>
 
@@ -226,6 +227,9 @@ export default function DashboardPage() {
               </Link>
               <Link to="/donor/requests" className="btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                 📨 View Active Requests
+              </Link>
+              <Link to="/notifications" className="btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                🔔 Notification History
               </Link>
             </div>
           </main>
