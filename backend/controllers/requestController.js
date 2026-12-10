@@ -9,15 +9,15 @@ const { notifyMatchedDonors } = require("../services/notifications");
 
 /* ── Blood-group compatibility matrix ──────────────────── */
 const COMPATIBILITY = {
-    "A+":  ["A+"],
-    "A-":  ["A-"],
-    "B+":  ["B+"],
-    "B-":  ["B-"],
-    "AB+": ["AB+"],
-    "AB-": ["AB-"],
-    "O+":  ["O+"],
+    "A+":  ["A+", "A-", "O+", "O-"],
+    "A-":  ["A-", "O-"],
+    "B+":  ["B+", "B-", "O+", "O-"],
+    "B-":  ["B-", "O-"],
+    "AB+": ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"],
+    "AB-": ["A-", "B-", "AB-", "O-"],
+    "O+":  ["O+", "O-"],
     "O-":  ["O-"],
-};
+}
 
 function isCompatible(donorGroup, requestedGroup) {
     const compatible = COMPATIBILITY[requestedGroup];
