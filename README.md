@@ -1,110 +1,190 @@
-# 🩸 BloodDonor – Real-Time Blood Donation Platform
+# 🩸 BloodDonor — Blood Donation & Donor Finder Platform
 
-A lifesaving, user-friendly web application designed to **connect blood donors with recipients in real time**, making emergency blood requests faster, easier, and more accessible.
+BloodDonor (also referred to as **BloodConnect** in parts of the application) is a MERN-stack web application that helps users find blood donors, register as donors, and create and manage blood requests.
 
----
+The project is built with React on the frontend and Node.js, Express, and MongoDB on the backend.
 
-## 🚀 Key Features
+## ✨ Features
 
-### 1. 🩸 Blood Donor Finder
+- **User authentication:** Register and log in with an email and password.
+- **Donor registration:** Authenticated users can register their donor details.
+- **Donor directory:** Browse donor records and open individual donor detail pages.
+- **Donor search:** Search for donors using blood-group and location-related information.
+- **Blood requests:** Create blood requests and view request details and matching donors.
+- **Dashboard:** Access the signed-in user's dashboard.
+- **Blood statistics:** View donor statistics and blood-group breakdowns.
+- **Protected pages:** Restrict donor, search, request, matches, and dashboard pages to signed-in users.
+- **Responsive interface:** React pages use utility styling and responsive layout classes.
 
-* **Blood Group Search:** Find suitable donors based on required blood group.
-* **Location-Based Search:** Search for donors according to their location.
-* **Donor Availability:** Check available donors for emergency requirements.
-* **Quick Donor Matching:** Helps recipients find compatible donors quickly.
+> Availability of a donor or a match should always be confirmed directly with the donor or the relevant healthcare provider. The application is a connection platform, not a medical service.
 
-### 2. 👤 User Authentication & Profiles
+## 🧰 Tech Stack
 
-* **Sign In & Sign Up:** User registration and login functionality.
-* **User Authentication:** Secure access to user-specific features.
-* **Donor Profile:** Store donor details including blood group, location, and availability.
-* **Profile Management:** Users can view and manage their information.
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite, React Router |
+| Styling | Tailwind CSS, CSS |
+| API communication | Axios |
+| Backend | Node.js, Express.js |
+| Database | MongoDB with Mongoose |
+| Authentication | JSON Web Tokens (JWT), bcryptjs |
+| Middleware / configuration | CORS, dotenv |
+| Development tools | Git, GitHub, VS Code, Nodemon |
 
-### 3. 🚨 Emergency Blood Requests
+## 📁 Project Structure
 
-* **Create Blood Request:** Users can submit requests for required blood.
-* **Blood Group Selection:** Specify the required blood group.
-* **Location Details:** Add the location where blood is needed.
-* **Request Management:** Easily manage and track blood requests.
+```text
+BloodDonor/
+├── frontend/
+│   ├── src/
+│   │   ├── components/       # Reusable UI, layouts and protected-route component
+│   │   ├── context/          # Authentication context and global auth state
+│   │   ├── pages/            # Home, login, register, donor, search, request, etc.
+│   │   ├── services/         # Axios API client and API helpers
+│   │   ├── App.jsx           # Application routes
+│   │   └── main.jsx          # React entry point
+│   ├── .env.example
+│   └── package.json
+│
+└── backend/
+    ├── controllers/          # Request handling and application logic
+    ├── middleware/           # Authentication and error handling
+    ├── models/               # Mongoose models
+    ├── routes/               # Auth, donor and request routes
+    ├── .env.example
+    ├── package.json
+    └── server.js             # Express server and MongoDB connection
+```
 
-### 4. 📊 Dashboard & Donor Management
+## 🚀 Getting Started
 
-* **User Dashboard:** Centralized view of donor and recipient activities.
-* **Donor Information:** Display relevant donor details.
-* **Request Status:** Manage active blood requests.
-* **Easy Navigation:** Simple interface for accessing major platform features.
+### Prerequisites
 
-### 5. 👥 About Us & Team
+- Node.js and npm
+- MongoDB running locally, or a MongoDB Atlas connection string
+- Git
 
-* **About Us Page:** Explains the mission and purpose of BloodDonor.
-* **Meet the Team:** Dedicated section introducing the development team.
-* **View Profile:** Individual team member profile pages.
-* **Interactive UI:** Smooth animations and responsive design.
+### 1. Clone the repository
 
-### 6. ❓ FAQ & User Support
+```bash
+git clone https://github.com/Akankshamahajan01/BloodDonor.git
+cd BloodDonor
+```
 
-* **Frequently Asked Questions:** Answers common blood donation queries.
-* **Interactive FAQ:** Expandable questions and answers.
-* **Easy-to-Understand Information:** Helps users understand the donation process.
+### 2. Configure the backend
 
-### 7. 🌙 Modern & Responsive UI
+```bash
+cd backend
+npm install
+cp .env.example .env
+```
 
-* **Dark / Light Mode:** Switch between different appearance modes.
-* **Responsive Design:** Works across desktop, tablet, and mobile screens.
-* **Smooth Animations:** Interactive transitions and animations.
-* **Clean Interface:** Simple and user-friendly navigation.
+Open `backend/.env` and set the values for your environment:
 
----
+```env
+MONGO_URI=mongodb://127.0.0.1:27017/bloodconnect
+JWT_SECRET=replace_with_a_long_random_secret_string
+JWT_EXPIRES_IN=7d
+PORT=5000
+NODE_ENV=development
+ALLOWED_ORIGINS=http://localhost:5173
+```
 
-## 🛠️ Technology Stack
+For MongoDB Atlas, replace `MONGO_URI` with your Atlas connection string. Keep secrets private; do not commit your real `.env` file.
 
-* **Frontend:** HTML5, CSS3, JavaScript, Bootstrap
-* **Backend:** Node.js, Express.js
-* **Database:** SQLite
-* **Authentication:** Login & Registration System
-* **APIs:** REST API integration
-* **Development Tools:** Git, GitHub, VS Code
+Start the backend:
 
+```bash
+npm run dev
+```
 
-The application can then be accessed through the local server URL shown in the terminal.
+The API runs at `http://localhost:5000` by default. Open that URL to check the API health response.
 
----
+### 3. Configure the frontend
 
-## 🎯 Project Objective
+Open a second terminal:
 
-BloodDonor aims to simplify the process of finding and connecting with blood donors during emergencies by providing a centralized digital platform for **donors, recipients, and blood requests**.
+```bash
+cd frontend
+npm install
+cp .env.example .env
+```
 
-> 🩸 **Donate Blood. Save Lives. Be Someone's Hope. ❤️**
+The frontend environment file should contain:
 
----
+```env
+VITE_API_BASE_URL=http://localhost:5000
+```
 
-## 🔮 Future Enhancements
+Start the React development server:
 
-* 🔔 Real-time emergency notifications
-* 🗺️ Interactive donor location map
-* 📱 Dedicated mobile application
-* 🏥 Hospital & blood-bank integration
-* 🤖 AI-based donor recommendation
-* 📊 Blood donation analytics
+```bash
+npm run dev
+```
 
----
+Vite prints the local frontend URL in the terminal (typically `http://localhost:5173`).
 
-## 👨‍💻 Team
+## 🔌 Main API Routes
 
-* **Akanksha Mahajan** 
-* **Arsh Sohanpal** 
-* **Yashu** 
+The backend mounts these route groups:
 
----
+| Method | Endpoint | Purpose | Access |
+|---|---|---|---|
+| POST | `/api/auth/register` | Create an account | Public |
+| POST | `/api/auth/login` | Log in and receive a JWT | Public |
+| GET | `/api/auth/me` | Get the signed-in user's profile | Protected |
+| GET | `/api/donors` | Get donor records | Public |
+| GET | `/api/donors/search` | Search donors | Public |
+| GET | `/api/donors/stats` | Get donor statistics | Public |
+| POST | `/api/donors/register` | Register as a donor | Protected |
+| GET | `/api/donors/:id` | Get a donor by ID | Public |
+| POST | `/api/requests` | Create a blood request | Protected |
+| GET | `/api/requests` | Get blood requests | Protected |
+| GET | `/api/requests/:id` | Get a request and its matches | Protected |
+| PATCH | `/api/requests/:id/status` | Update request status | Protected |
 
-## 📌 Project Status
+Protected endpoints require a valid JWT in the `Authorization: Bearer <token>` header.
 
-🚧 **Active Development**
+## ⚛️ React Concepts Demonstrated
 
-BloodDonor is continuously being improved with new features, functionality, and backend integrations.
+The frontend includes examples of concepts covered in the React project syllabus:
 
----
+- Conditional rendering, lists, and keys
+- `useEffect`, side effects, API calls, dependency arrays, and cleanup
+- React Router with `BrowserRouter`, `Routes`, and navigation
+- Route parameters, nested routes, and layout components using `Outlet`
+- Context API and `useContext` for authentication state
+- Axios API integration with loading and error states
+- Login, registration, and client-side form validation
+- Reusable components and responsive styling
+- Express API integration, CORS, JWT storage, and protected routes
 
-### ❤️ BloodDonor
+Useful source files:
 
-**Connecting Donors • Helping Recipients • Saving Lives**
+- `frontend/src/App.jsx` — routes and route protection
+- `frontend/src/context/AuthContext.jsx` — authentication context
+- `frontend/src/services/api.js` — Axios instance and API endpoints
+- `frontend/src/components/PrivateRoute.jsx` — protected route logic
+- `frontend/src/pages/BloodStatsPage.jsx` — `useEffect`, API calls, loading and error states
+- `frontend/src/pages/RegisterPage.jsx` — registration form and validation
+- `backend/server.js` — Express setup, CORS, middleware and MongoDB connection
+
+## 👩‍💻 Team
+
+- **Akanksha Mahajan**
+- **Arsh Sohanpal**
+- **Yashu**
+
+## 🔮 Possible Future Improvements
+
+- Real-time donor availability and notifications
+- Hospital and blood-bank partnerships
+- Stronger donor verification and availability workflows
+- More detailed request tracking
+- Deployment monitoring and automated tests
+
+## ❤️ Project Mission
+
+**Donate Blood. Save Lives. Be Someone's Hope.**
+
+BloodDonor aims to make it easier for people to connect with potential blood donors when help is needed.
