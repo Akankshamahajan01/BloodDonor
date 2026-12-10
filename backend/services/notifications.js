@@ -38,7 +38,7 @@ async function sendMessage({ channel, recipient, message, subject }) {
 }
 
 async function claimDelivery(notificationId) {
-  const staleBefore = new Date(Date.now() - 5 * 60 * 1000);
+  const staleBefore = new Date(Date.now() - 10 * 60 * 1000);
   return Notification.findOneAndUpdate(
     {
       _id: notificationId,
@@ -46,10 +46,10 @@ async function claimDelivery(notificationId) {
       $or: [
         { status: "failed" },
         { status: "pending", attempts: 0 },
-        { status: "pending", attempts: { $gt: 0 }, updatedAt: { $lt: staleBefore } },
+        { status: "processing", updatedAt: { $lt: staleBefore } },
       ],
     },
-    { $set: { status: "pending", updatedAt: new Date() }, $inc: { attempts: 1 } },
+    { $set: { status: "processing", updatedAt: new Date() }, $inc: { attempts: 1 } },
     { new: true }
   );
 }
@@ -101,7 +101,7 @@ async function deliver({ request, donor, recipientUser, channel, recipient, mess
   const claimed = await claimDelivery(row._id);
   if (!claimed) {
     const latest = await Notification.findById(row._id).select("status attempts");
-    return latest?.attempts >= 5 ? "failed" : "skipped";
+    return latest?.attempts >= 5 && latest?.status !== "sent" ? "failed" : "skipped";
   }
   return performClaimedDelivery(claimed, { channel, recipient: normalizedRecipient, message, subject });
 }
