@@ -109,13 +109,26 @@ async function notifyMatchedDonors(donors, request) {
 }
 
 async function notifyRequester({ request, requester, donor, status }) {
-  if (!requester?.email) return { status: "skipped" };
-  const result = await deliver({
-    request, donor, channel: "email", recipient: requester.email,
-    subject: `Donor ${status} your blood request`,
-    message: `${donor.name} has ${status} your ${request.bloodGroup} blood request at ${request.hospital}.`
-  });
-  return { status: result };
+  const subject = `Donor ${status} your blood request`;
+  const message = `${donor.name} has ${status} your ${request.bloodGroup} blood request at ${request.hospital}.`;
+  const results = [];
+
+  if (requester?.email) {
+    results.push(await deliver({
+      request, donor, channel: "email", recipient: requester.email,
+      subject, message
+    }));
+  }
+  if (requester?.phone) {
+    results.push(await deliver({
+      request, donor, channel: "sms", recipient: requester.phone,
+      subject, message
+    }));
+  }
+
+  if (results.includes("sent")) return { status: "sent" };
+  if (results.includes("failed")) return { status: "failed" };
+  return { status: "skipped" };
 }
 
 module.exports = { notifyMatchedDonors, notifyRequester, retryNotification };
