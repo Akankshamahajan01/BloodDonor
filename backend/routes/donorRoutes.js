@@ -24,6 +24,6 @@ router.get("/",         donorController.getDonors);
 router.post("/register", protect, donorController.registerDonor);
 
 // GET  /api/donors/:id            — Get single donor (public)
-router.get("/:id",      donorController.getDonorById);
+router.get("/:id",      protect, donorController.getDonorById);
 
 module.exports = router;
