@@ -6,6 +6,8 @@ export default function GoogleMapPreview({ query, title = "Nearby donors map", d
   const markersRef = useRef([]);
   const radiusRef = useRef(null);
   const directionsRef = useRef(null);
+  const radiusRef = useRef(null);
+  const directionsRef = useRef(null);
   const [mapError, setMapError] = useState("");
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export default function GoogleMapPreview({ query, title = "Nearby donors map", d
         mapTypeControl: false, streetViewControl: false, fullscreenControl: true,
       });
       mapRef.current = map;
+      directionsRef.current = new window.google.maps.DirectionsRenderer({ map, suppressMarkers: true });
       directionsRef.current = new window.google.maps.DirectionsRenderer({ map, suppressMarkers: true });
       if (query) {
         new window.google.maps.Geocoder().geocode({ address: query }, (results, status) => {
@@ -53,6 +56,13 @@ export default function GoogleMapPreview({ query, title = "Nearby donors map", d
     if (!map || !window.google?.maps) return;
     markersRef.current.forEach(marker => marker.setMap(null));
     markersRef.current = [];
+    if (radiusRef.current) radiusRef.current.setMap(null);
+    if (userCoordinates) {
+      const center = { lat: Number(userCoordinates.lat), lng: Number(userCoordinates.lng) };
+      if (Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
+        radiusRef.current = new window.google.maps.Circle({ map, center, radius: Number(radiusKm) * 1000, fillColor: "#2563eb", fillOpacity: 0.08, strokeColor: "#2563eb", strokeOpacity: 0.65, strokeWeight: 1 });
+      }
+    }
     donors.forEach(donor => {
       const coords = donor.locationCoordinates?.coordinates;
       if (!Array.isArray(coords) || coords.length !== 2) return;
