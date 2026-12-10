@@ -6,8 +6,8 @@ const NotificationSchema = new mongoose.Schema({
   recipientUser: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
   recipient: { type: String, required: true, lowercase: true, trim: true },
   channel: { type: String, enum: ["email", "sms"], required: true },
-  status: { type: String, enum: ["pending", "sent", "failed"], default: "pending", index: true },
-  attempts: { type: Number, default: 0 },
+  status: { type: String, enum: ["pending", "processing", "sent", "failed"], default: "pending", index: true },
+  attempts: { type: Number, default: 0, min: 0, max: 5 },
   lastError: { type: String, default: "" },
   providerMessageId: { type: String, default: "" },
   message: { type: String, default: "" },
@@ -17,4 +17,5 @@ const NotificationSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 NotificationSchema.index({ request: 1, createdAt: -1 });
+NotificationSchema.index({ recipientUser: 1, createdAt: -1 });
 module.exports = mongoose.model("Notification", NotificationSchema);
