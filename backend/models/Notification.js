@@ -9,6 +9,8 @@ const NotificationSchema = new mongoose.Schema({
   attempts: { type: Number, default: 0 },
   lastError: { type: String, default: "" },
   providerMessageId: { type: String, default: "" },
+  message: { type: String, default: "" },
+  subject: { type: String, default: "" },
   sentAt: { type: Date, default: null },
   dedupeKey: { type: String, required: true, unique: true }
 }, { timestamps: true });
