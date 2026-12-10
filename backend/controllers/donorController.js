@@ -144,7 +144,7 @@ exports.getDonors = async (req, res, next) => {
 ========================================================= */
 exports.getDonorById = async (req, res, next) => {
     try {
-        const donor = await Donor.findById(req.params.id).select("-__v");
+        const donor = await Donor.findById(req.params.id).select("name age bloodGroup location eligible nextEligibleDate daysRemaining createdAt avatarUrl");
 
         if (!donor) {
             return res.status(404).json({
