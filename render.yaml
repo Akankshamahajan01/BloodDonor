@@ -3,7 +3,7 @@ services:
     name: bloodconnect-api
     runtime: node
     rootDir: backend
-    buildCommand: npm ci
+    buildCommand: npm install --no-audit --no-fund
     startCommand: npm start
     healthCheckPath: /
     envVars:
