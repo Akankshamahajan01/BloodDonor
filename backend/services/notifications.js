@@ -32,13 +32,13 @@ async function sendMessage({ channel, recipient, message, subject }) {
   return client.messages.create({ body: message, from: process.env.TWILIO_PHONE_NUMBER, to });
 }
 
-async function deliver({ request, donor, channel, recipient, message, subject, eventKey = "request" }) {
+async function deliver({ request, donor, recipientUser, channel, recipient, message, subject, eventKey = "request" }) {
   const dedupeKey = [request._id, donor?._id || "requester", eventKey, channel, recipient.toLowerCase()].join(":");
   let row;
   try {
     row = await Notification.findOneAndUpdate(
       { dedupeKey },
-      { $setOnInsert: { request: request._id, donor: donor?._id || null, recipient, channel, dedupeKey, status: "pending", message, subject: subject || "" } },
+      { $setOnInsert: { request: request._id, donor: donor?._id || null, recipientUser: recipientUser || null, recipient, channel, dedupeKey, status: "pending", message, subject: subject || "" } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
   } catch (error) {
@@ -106,7 +106,7 @@ async function notifyMatchedDonors(donors, request) {
   for (const donor of donors) {
     for (const [channel, recipient] of [["email", donor.email], ["sms", donor.phone]]) {
       if (!recipient) { out.skipped++; continue; }
-      const result = await deliver({ request, donor, channel, recipient, message, subject: `Blood request: ${request.bloodGroup}` });
+      const result = await deliver({ request, donor, recipientUser: donor.registeredBy, channel, recipient, message, subject: `Blood request: ${request.bloodGroup}` });
       if (result === "sent") out[channel === "email" ? "emailSent" : "smsSent"]++;
       else out[result === "failed" ? "failed" : "skipped"]++;
     }
@@ -121,13 +121,13 @@ async function notifyRequester({ request, requester, donor, status }) {
 
   if (requester?.email) {
     results.push(await deliver({
-      request, donor, eventKey: `response-${status}`, channel: "email", recipient: requester.email,
+      request, donor, recipientUser: requester._id, eventKey: `response-${status}`, channel: "email", recipient: requester.email,
       subject, message
     }));
   }
   if (requester?.phone) {
     results.push(await deliver({
-      request, donor, eventKey: `response-${status}`, channel: "sms", recipient: requester.phone,
+      request, donor, recipientUser: requester._id, eventKey: `response-${status}`, channel: "sms", recipient: requester.phone,
       subject, message
     }));
   }
