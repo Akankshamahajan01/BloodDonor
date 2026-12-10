@@ -8,7 +8,7 @@ function mailer() {
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT || 587),
     secure: Number(process.env.SMTP_PORT) === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
   });
 }
 
@@ -23,40 +23,38 @@ async function sendMessage({ channel, recipient, message, subject }) {
     if (!client) throw new Error("SMTP is not configured.");
     return client.sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,
-      to: recipient, subject: subject || "BloodConnect notification", text: message
+      to: recipient,
+      subject: subject || "BloodConnect notification",
+      text: message,
     });
   }
+  if (channel !== "sms") throw new Error("Unsupported notification channel.");
   const client = smsClient();
   if (!client) throw new Error("Twilio is not configured.");
-  const to = recipient.startsWith("+") ? recipient : (process.env.SMS_DEFAULT_COUNTRY_CODE || "+91") + recipient;
+  const normalized = String(recipient).replace(/[\s()-]/g, "");
+  const to = normalized.startsWith("+") ? normalized : (process.env.SMS_DEFAULT_COUNTRY_CODE || "+91") + normalized;
+  if (!/^\+[1-9]\d{7,14}$/.test(to)) throw new Error("Recipient phone number must be a valid international number.");
   return client.messages.create({ body: message, from: process.env.TWILIO_PHONE_NUMBER, to });
 }
 
-async function deliver({ request, donor, recipientUser, channel, recipient, message, subject, eventKey = "request" }) {
-  const dedupeKey = [request._id, donor?._id || "requester", eventKey, channel, recipient.toLowerCase()].join(":");
-  let row;
-  try {
-    row = await Notification.findOneAndUpdate(
-      { dedupeKey },
-      { $setOnInsert: { request: request._id, donor: donor?._id || null, recipientUser: recipientUser || null, recipient, channel, dedupeKey, status: "pending", message, subject: subject || "" } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-  } catch (error) {
-    if (error.code === 11000) return "skipped";
-    throw error;
-  }
-  if (row.status === "sent") return "skipped";
-  // Recover a delivery left pending by a server crash, but avoid concurrent duplicate sends.
-  if (row.status === "pending" && row.attempts > 0) {
-    const pendingForMs = Date.now() - new Date(row.updatedAt || row.createdAt).getTime();
-    if (pendingForMs < 5 * 60 * 1000) return "skipped";
-    row.status = "failed";
-    await row.save();
-  }
-  if (row.attempts >= 5) return "failed";
-  row.status = "pending";
-  row.attempts += 1;
-  await row.save();
+async function claimDelivery(notificationId) {
+  const staleBefore = new Date(Date.now() - 5 * 60 * 1000);
+  return Notification.findOneAndUpdate(
+    {
+      _id: notificationId,
+      attempts: { $lt: 5 },
+      $or: [
+        { status: "failed" },
+        { status: "pending", attempts: 0 },
+        { status: "pending", attempts: { $gt: 0 }, updatedAt: { $lt: staleBefore } },
+      ],
+    },
+    { $set: { status: "pending", updatedAt: new Date() }, $inc: { attempts: 1 } },
+    { new: true }
+  );
+}
+
+async function performClaimedDelivery(row, { channel, recipient, message, subject }) {
   try {
     const result = await sendMessage({ channel, recipient, message, subject });
     row.status = "sent";
@@ -73,31 +71,55 @@ async function deliver({ request, donor, recipientUser, channel, recipient, mess
   }
 }
 
-async function retryNotification(row) {
-  if (row.status !== "failed") return "skipped";
-  if (row.attempts >= 5) throw new Error("Maximum notification attempts reached.");
-  row.status = "pending";
-  row.attempts += 1;
-  await row.save();
+async function deliver({ request, donor, recipientUser, channel, recipient, message, subject, eventKey = "request" }) {
+  const normalizedRecipient = String(recipient || "").trim().toLowerCase();
+  if (!normalizedRecipient) return "skipped";
+  const dedupeKey = [request._id, donor?._id || "requester", eventKey, channel, normalizedRecipient].join(":");
+  let row;
   try {
-    const result = await sendMessage({
-      channel: row.channel,
-      recipient: row.recipient,
-      message: row.message || "BloodConnect: There is an update about your blood request. Please log in to view details.",
-      subject: row.subject || "BloodConnect notification"
-    });
-    row.status = "sent";
-    row.sentAt = new Date();
-    row.providerMessageId = result.messageId || result.sid || "";
-    row.lastError = "";
-    await row.save();
-    return "sent";
+    row = await Notification.findOneAndUpdate(
+      { dedupeKey },
+      { $setOnInsert: {
+        request: request._id,
+        donor: donor?._id || null,
+        recipientUser: recipientUser || null,
+        recipient: normalizedRecipient,
+        channel,
+        dedupeKey,
+        status: "pending",
+        attempts: 0,
+        message,
+        subject: subject || "",
+      } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
   } catch (error) {
-    row.status = "failed";
-    row.lastError = String(error.message || error).slice(0, 1000);
-    await row.save();
-    return "failed";
+    if (error.code === 11000) return "skipped";
+    throw error;
   }
+  if (row.status === "sent") return "skipped";
+  const claimed = await claimDelivery(row._id);
+  if (!claimed) {
+    const latest = await Notification.findById(row._id).select("status attempts");
+    return latest?.attempts >= 5 ? "failed" : "skipped";
+  }
+  return performClaimedDelivery(claimed, { channel, recipient: normalizedRecipient, message, subject });
+}
+
+async function retryNotification(row) {
+  if (!row || row.status !== "failed") return "skipped";
+  const claimed = await claimDelivery(row._id);
+  if (!claimed) {
+    const latest = await Notification.findById(row._id).select("status attempts");
+    if (latest?.attempts >= 5) throw new Error("Maximum notification attempts reached.");
+    return "skipped";
+  }
+  return performClaimedDelivery(claimed, {
+    channel: claimed.channel,
+    recipient: claimed.recipient,
+    message: claimed.message || "BloodConnect: There is an update about your blood request. Please log in to view details.",
+    subject: claimed.subject || "BloodConnect notification",
+  });
 }
 
 async function notifyMatchedDonors(donors, request) {
@@ -106,7 +128,10 @@ async function notifyMatchedDonors(donors, request) {
   for (const donor of donors) {
     for (const [channel, recipient] of [["email", donor.email], ["sms", donor.phone]]) {
       if (!recipient) { out.skipped++; continue; }
-      const result = await deliver({ request, donor, recipientUser: donor.registeredBy, channel, recipient, message, subject: `Blood request: ${request.bloodGroup}` });
+      const result = await deliver({
+        request, donor, recipientUser: donor.registeredBy, channel, recipient,
+        message, subject: `Blood request: ${request.bloodGroup}`,
+      });
       if (result === "sent") out[channel === "email" ? "emailSent" : "smsSent"]++;
       else out[result === "failed" ? "failed" : "skipped"]++;
     }
@@ -118,20 +143,14 @@ async function notifyRequester({ request, requester, donor, status }) {
   const subject = `Donor ${status} your blood request`;
   const message = `${donor.name} has ${status} your ${request.bloodGroup} blood request at ${request.hospital}.`;
   const results = [];
-
-  if (requester?.email) {
-    results.push(await deliver({
-      request, donor, recipientUser: requester._id, eventKey: `response-${status}`, channel: "email", recipient: requester.email,
-      subject, message
-    }));
-  }
-  if (requester?.phone) {
-    results.push(await deliver({
-      request, donor, recipientUser: requester._id, eventKey: `response-${status}`, channel: "sms", recipient: requester.phone,
-      subject, message
-    }));
-  }
-
+  if (requester?.email) results.push(await deliver({
+    request, donor, recipientUser: requester._id, eventKey: `response-${status}`,
+    channel: "email", recipient: requester.email, subject, message,
+  }));
+  if (requester?.phone) results.push(await deliver({
+    request, donor, recipientUser: requester._id, eventKey: `response-${status}`,
+    channel: "sms", recipient: requester.phone, subject, message,
+  }));
   if (results.includes("sent")) return { status: "sent" };
   if (results.includes("failed")) return { status: "failed" };
   return { status: "skipped" };
