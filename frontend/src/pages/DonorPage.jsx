@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getCityFromCoords } from "../services/bloodApi";
 import api, { API_ENDPOINTS } from "../services/api";
 import FormInput    from "../components/FormInput";
 import AlertMessage from "../components/AlertMessage";
@@ -83,6 +84,8 @@ export default function DonorPage() {
 
   // ── useState: API call loading state ─────────────────────
   const [loading, setLoading] = useState(false);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [locationCoordinates, setLocationCoordinates] = useState(null);
 
   // ── useState: eligibility result after submission ─────────
   const [result, setResult] = useState(null);
@@ -90,6 +93,19 @@ export default function DonorPage() {
   // Generic change handler for all form inputs
   function handleChange(e) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  }
+
+  function handleGPS() {
+    if (!navigator.geolocation) { setResult({ type: "error", msg: "GPS is not supported by this browser." }); return; }
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      try {
+        const city = await getCityFromCoords(coords.latitude, coords.longitude);
+        if (city) setForm((prev) => ({ ...prev, location: city }));
+        setLocationCoordinates({ type: "Point", coordinates: [coords.longitude, coords.latitude] });
+      } catch { setResult({ type: "error", msg: "Could not read your location. Enter city manually." }); }
+      finally { setGpsLoading(false); }
+    }, () => { setResult({ type: "error", msg: "Location permission denied. Enter city manually." }); setGpsLoading(false); }, { enableHighAccuracy: true, timeout: 10000 });
   }
 
   async function handleSubmit(e) {
@@ -121,6 +137,7 @@ export default function DonorPage() {
         phone:            form.phone.trim(),
         email:            form.email.trim(),
         location:         form.location.trim(),
+        ...(locationCoordinates ? { locationCoordinates } : {}),
         lastDonationDate: form.lastDonationDate || null,
       });
 
@@ -144,6 +161,7 @@ export default function DonorPage() {
         fullName: "", age: "", bloodGroup: "", phone: "",
         email: "", location: "", lastDonationDate: "",
       });
+      setLocationCoordinates(null);
 
     } catch (err) {
       const msg =
@@ -238,6 +256,10 @@ export default function DonorPage() {
                 onChange={handleChange}
                 required
               />
+
+              <button type="button" onClick={handleGPS} disabled={gpsLoading} className="gps-btn" style={{ marginTop: 8 }}>
+                {gpsLoading ? "Getting location…" : "📍 Use my current location"}
+              </button>
 
               <FormInput
                 label="Last Donation Date (optional)"
