@@ -101,55 +101,40 @@ exports.registerDonor = async (req, res, next) => {
 ========================================================= */
 exports.getDonors = async (req, res, next) => {
     try {
-        const { bloodGroup, location, page = 1, limit = 20 } = req.query;
-
-        // ── Build filter ──────────────────────────────
+        const { bloodGroup, location } = req.query;
+        const parsedPage = Number.parseInt(req.query.page, 10);
+        const parsedLimit = Number.parseInt(req.query.limit, 10);
+        const safePage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+        const safeLimit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 20;
         const filter = { eligible: true };
 
         if (bloodGroup) {
             filter.bloodGroup = bloodGroup;
         }
-
         if (location) {
-            // Escape user input so it is treated as plain text, not a regular expression.
-            const safeLocation = String(location).replace(/[.*+?^${}()|[\]\\]/g, "\\        if (location) {
-            // Case-insensitive partial match
-            filter.location = { $regex: location, $options: "i" };
-        }
-
-        const skip  = (Number(page) - 1) * Number(limit);
-        const total = await Donor.countDocuments(filter);
-
-        const donors = await Donor.find(filter)
-            .sort({ createdAt: -1 })
-            .skip(skip)
-            .limit(Number(limit))");
+            // Treat user input as literal text, not a regular expression.
+            const safeLocation = String(location).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
             filter.location = { $regex: safeLocation, $options: "i" };
         }
 
-        const parsedPage = Number.parseInt(page, 10);
-        const parsedLimit = Number.parseInt(limit, 10);
-        const safePage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
-        const safeLimit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 20;
         const skip = (safePage - 1) * safeLimit;
         const total = await Donor.countDocuments(filter);
-
         const donors = await Donor.find(filter)
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(safeLimit)
             .select("name age bloodGroup location locationCoordinates eligible nextEligibleDate daysRemaining createdAt avatarUrl");
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
-            count:   donors.length,
+            count: donors.length,
             total,
-            page:    safePage,
-            pages:   Math.ceil(total / safeLimit),
+            page: safePage,
+            pages: Math.ceil(total / safeLimit),
             donors,
         });
     } catch (error) {
-        next(error);
+        return next(error);
     }
 };
 
