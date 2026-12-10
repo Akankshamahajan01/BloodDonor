@@ -74,7 +74,7 @@ npm run dev     # development with nodemon
 | GET  | `/api/donors` | No | Get all eligible donors |
 | GET  | `/api/donors/search?bloodGroup=A%2B&location=Delhi` | No | Search donors |
 | GET  | `/api/donors/stats` | No | Aggregate stats |
-| GET  | `/api/donors/:id` | No | Get donor by ID |
+| GET  | `/api/donors/:id` | Yes | Get donor by ID |
 | POST | `/api/donors/register` | ✅ Bearer | Register as donor |
 
 ### Blood Requests — `/api/requests`
@@ -170,7 +170,7 @@ Content-Type: application/json
 5. Set **Start Command**: `npm start`
 6. Add all environment variables from `.env`
 7. After deploy, copy the URL (e.g. `https://bloodconnect-api.onrender.com`)
-8. Update `js/config.js` → `API_BASE_URL` with your deployed URL
+8. Set the frontend's `VITE_API_BASE_URL` to the deployed backend URL and set the backend's `ALLOWED_ORIGINS` to the deployed frontend URL. Redeploy the frontend after changing its Vite environment variable.
 
 ---
 
@@ -183,3 +183,10 @@ Content-Type: application/json
 | **Controller** | Express route handler functions in `/controllers` |
 | **Routes** | URL definitions that map to controller functions |
 | **Middleware** | JWT auth guard and global error handler |
+
+
+## Additional services
+
+The notification routes are mounted at `/api/notifications`. Email and SMS require SMTP and Twilio environment variables respectively. The nearby donor endpoint is authenticated and requires saved GPS coordinates on donor profiles.
+
+For a complete two-service Render setup, prefer the repository-root `render.yaml` Blueprint. It defines the API and React static site together. Never commit real credentials.
