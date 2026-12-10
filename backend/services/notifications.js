@@ -1,57 +1,7 @@
-const nodemailer = require("nodemailer");
-const twilio = require("twilio");
-
-function getMailer() {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: Number(process.env.SMTP_PORT) === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
-}
-
-async function notifyMatchedDonors(donors, request) {
-  const mailer = getMailer();
-  const smsEnabled = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN &&
-    process.env.TWILIO_PHONE_NUMBER;
-  const smsClient = smsEnabled
-    ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
-    : null;
-
-  const results = { emailSent: 0, smsSent: 0, failed: 0, skipped: 0 };
-  await Promise.all(donors.map(async (donor) => {
-    const message = `BloodConnect alert: ${request.bloodGroup} blood is needed for ${request.patientName} at ${request.hospital}, ${request.location}. Please open BloodConnect to view the request and contact the requester.`;
-    let attempted = false;
-    if (mailer && donor.email) {
-      attempted = true;
-      try {
-        await mailer.sendMail({
-          from: process.env.SMTP_FROM || process.env.SMTP_USER,
-          to: donor.email,
-          subject: `Urgent blood request: ${request.bloodGroup}`,
-          text: message,
-        });
-        results.emailSent += 1;
-      } catch (error) {
-        results.failed += 1;
-        console.error("Donor email notification failed:", error.message);
-      }
-    }
-    if (smsClient && donor.phone) {
-      attempted = true;
-      try {
-        const to = donor.phone.startsWith("+") ? donor.phone : `${process.env.SMS_DEFAULT_COUNTRY_CODE || "+91"}${donor.phone}`;
-        await smsClient.messages.create({ body: message, from: process.env.TWILIO_PHONE_NUMBER, to });
-        results.smsSent += 1;
-      } catch (error) {
-        results.failed += 1;
-        console.error("Donor SMS notification failed:", error.message);
-      }
-    }
-    if (!attempted) results.skipped += 1;
-  }));
-  return results;
-}
-
-module.exports = { notifyMatchedDonors };
+const nodemailer=require("nodemailer");const twilio=require("twilio");const Notification=require("../models/Notification");
+function mailer(){if(!process.env.SMTP_HOST||!process.env.SMTP_USER||!process.env.SMTP_PASS)return null;return nodemailer.createTransport({host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),secure:Number(process.env.SMTP_PORT)===465,auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASS}})}
+function sms(){if(!process.env.TWILIO_ACCOUNT_SID||!process.env.TWILIO_AUTH_TOKEN||!process.env.TWILIO_PHONE_NUMBER)return null;return twilio(process.env.TWILIO_ACCOUNT_SID,process.env.TWILIO_AUTH_TOKEN)}
+async function deliver({request,donor,channel,recipient,message,subject}){const dedupeKey=[request._id,donor._id,channel,recipient].join(":");let row;try{row=await Notification.findOneAndUpdate({dedupeKey},{$setOnInsert:{request:request._id,donor:donor._id,recipient,channel,dedupeKey,status:"pending"}},{upsert:true,new:true,setDefaultsOnInsert:true})}catch(err){if(err.code===11000)return"skipped";throw err}if(row.status==="sent")return"skipped";for(let i=row.attempts;i<2;i++){try{row.attempts=i+1;await row.save();let result;if(channel==="email"){const client=mailer();if(!client)return"skipped";result=await client.sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to:recipient,subject,text:message})}else{const client=sms();if(!client)return"skipped";const to=recipient.startsWith("+")?recipient:(process.env.SMS_DEFAULT_COUNTRY_CODE||"+91")+recipient;result=await client.messages.create({body:message,from:process.env.TWILIO_PHONE_NUMBER,to})}row.status="sent";row.sentAt=new Date();row.providerMessageId=result.messageId||result.sid||"";row.lastError="";await row.save();return"sent"}catch(err){row.status="failed";row.lastError=String(err.message||err).slice(0,1000);await row.save()}}return"failed"}
+async function notifyMatchedDonors(donors,request){const out={emailSent:0,smsSent:0,failed:0,skipped:0};const message=`BloodConnect: ${request.bloodGroup} blood needed for ${request.patientName} at ${request.hospital}, ${request.location}. Log in to respond.`;for(const donor of donors)for(const [channel,recipient]of[["email",donor.email],["sms",donor.phone]]){if(!recipient){out.skipped++;continue}const result=await deliver({request,donor,channel,recipient,message,subject:`Blood request: ${request.bloodGroup}`});if(result==="sent")out[channel==="email"?"emailSent":"smsSent"]++;else out[result==="failed"?"failed":"skipped"]++}return out}
+async function notifyRequester({request,requester,donor,status}){if(!requester?.email)return{status:"skipped"};const result=await deliver({request,donor,channel:"email",recipient:requester.email,subject:`Donor ${status} your blood request`,message:`${donor.name} has ${status} your ${request.bloodGroup} blood request at ${request.hospital}.`});return{status:result}}
+module.exports={notifyMatchedDonors,notifyRequester};
