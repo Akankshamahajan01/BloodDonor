@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-export default function GoogleMapPreview({ query, title = "Nearby donors map", donors = [] }) {
+export default function GoogleMapPreview({ query, title = "Nearby donors map", donors = [], userCoordinates = null, radiusKm = 10 }) {
   const mapElement = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
+  const radiusRef = useRef(null);
+  const directionsRef = useRef(null);
   const [mapError, setMapError] = useState("");
 
   useEffect(() => {
@@ -22,6 +24,7 @@ export default function GoogleMapPreview({ query, title = "Nearby donors map", d
         mapTypeControl: false, streetViewControl: false, fullscreenControl: true,
       });
       mapRef.current = map;
+      directionsRef.current = new window.google.maps.DirectionsRenderer({ map, suppressMarkers: true });
       if (query) {
         new window.google.maps.Geocoder().geocode({ address: query }, (results, status) => {
           if (cancelled || status !== "OK" || !results?.[0]) return;
@@ -57,16 +60,16 @@ export default function GoogleMapPreview({ query, title = "Nearby donors map", d
       if (!Number.isFinite(position.lat) || !Number.isFinite(position.lng)) return;
       const marker = new window.google.maps.Marker({ map, position, title: donor.name || "Blood donor", label: donor.bloodGroup || "D" });
       const info = new window.google.maps.InfoWindow({ content: `<div><strong>${String(donor.name || "Blood donor").replace(/[&<>"']/g, "")}</strong><br/>${String(donor.bloodGroup || "").replace(/[&<>"']/g, "")}<br/>${String(donor.location || "").replace(/[&<>"']/g, "")}${Number.isFinite(donor.distanceKm) ? `<br/>${donor.distanceKm} km away` : ""}</div>` });
-      marker.addListener("click", () => info.open({ map, anchor: marker }));
+      marker.addListener("click", () => {\n        info.open({ map, anchor: marker });\n        if (userCoordinates && window.google.maps.DirectionsService) {\n          new window.google.maps.DirectionsService().route({ origin: { lat: Number(userCoordinates.lat), lng: Number(userCoordinates.lng) }, destination: position, travelMode: window.google.maps.TravelMode.DRIVING }, (result, status) => {\n            if (status === "OK") directionsRef.current?.setDirections(result);\n          });\n        }\n      });
       markersRef.current.push(marker);
     });
-  }, [donors]);
+  }, [donors, userCoordinates, radiusKm]);
 
   return <section style={{ marginTop: 18 }}>
     <h3>{title}</h3>
     {mapError && <p role="status" style={{ color: "#b45309" }}>{mapError}</p>}
     <div ref={mapElement} role="region" aria-label="Interactive map showing hospital and donor locations" style={{ width: "100%", height: 360, borderRadius: 12, background: "#eef2f7" }} />
-    <p style={{ fontSize: 13, color: "#64748b" }}>Donor markers appear for registered donors who have shared GPS coordinates. Select a marker to view donor details.</p>
+    <p style={{ fontSize: 13, color: "#64748b" }}>Donor markers appear for registered donors who have shared GPS coordinates. Select a marker to view donor details and driving directions from your GPS location. A circle shows your selected search radius.</p>
     {query && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">Open location in Google Maps</a>}
   </section>;
 }
