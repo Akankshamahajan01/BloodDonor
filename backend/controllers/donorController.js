@@ -20,7 +20,14 @@ exports.registerDonor = async (req, res, next) => {
             email,
             location,
             lastDonationDate,
+            locationCoordinates,
         } = req.body;
+
+        const validCoordinates = locationCoordinates &&
+            Array.isArray(locationCoordinates.coordinates) &&
+            locationCoordinates.coordinates.length === 2
+            ? locationCoordinates
+            : undefined;
 
         // ── Check for existing donor by email or phone ──
         const existing = await Donor.findOne({
@@ -37,6 +44,7 @@ exports.registerDonor = async (req, res, next) => {
             existing.bloodGroup    = bloodGroup    || existing.bloodGroup;
             existing.phone         = phone         || existing.phone;
             existing.location      = location      || existing.location;
+            if (validCoordinates) existing.locationCoordinates = validCoordinates;
             existing.lastDonationDate = lastDonationDate
                 ? new Date(lastDonationDate)
                 : existing.lastDonationDate;
@@ -59,6 +67,7 @@ exports.registerDonor = async (req, res, next) => {
             phone,
             email,
             location,
+            ...(validCoordinates ? { locationCoordinates: validCoordinates } : {}),
             lastDonationDate: lastDonationDate ? new Date(lastDonationDate) : null,
             registeredBy: req.user ? req.user.id : null,
         };
