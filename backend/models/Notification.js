@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const NotificationSchema = new mongoose.Schema({
   request: { type: mongoose.Schema.Types.ObjectId, ref: "BloodRequest", required: true, index: true },
   donor: { type: mongoose.Schema.Types.ObjectId, ref: "Donor", default: null, index: true },
+  recipientUser: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
   recipient: { type: String, required: true, lowercase: true, trim: true },
   channel: { type: String, enum: ["email", "sms"], required: true },
   status: { type: String, enum: ["pending", "sent", "failed"], default: "pending", index: true },
