@@ -7,6 +7,7 @@ import DonorCard       from "../components/DonorCard";
 import BloodPill       from "../components/BloodPill";
 import AlertMessage    from "../components/AlertMessage";
 import Footer          from "../components/Footer";
+import GoogleMapPreview from "../components/GoogleMapPreview";
 
 /** All valid blood groups */
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
@@ -410,6 +411,8 @@ export default function SearchPage() {
               </button>
             </form>
           </div>
+
+          <GoogleMapPreview query={[form.hospital, form.location].filter(Boolean).join(", ")} title="Hospital location" />
 
           {/* ── Results Section ── */}
           {/* JSX &&: only render when a search has been performed */}
