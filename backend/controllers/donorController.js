@@ -29,34 +29,41 @@ exports.registerDonor = async (req, res, next) => {
             ? locationCoordinates
             : undefined;
 
-        // ── Check for existing donor by email or phone ──
-        const existing = await Donor.findOne({
-            $or: [
-                { email: email ? email.toLowerCase().trim() : "" },
-                { phone: phone ? phone.trim() : "" },
-            ],
+        const normalizedEmail = email ? email.toLowerCase().trim() : "";
+        const normalizedPhone = phone ? phone.trim() : "";
+
+        // A logged-in user may update only their own donor profile.
+        const existing = await Donor.findOne({ registeredBy: req.user.id });
+        const conflictingDonor = await Donor.findOne({
+            _id: { $ne: existing?._id || null },
+            $or: [{ email: normalizedEmail }, { phone: normalizedPhone }],
         });
 
+        if (conflictingDonor) {
+            return res.status(409).json({
+                success: false,
+                message: "This email or phone number is already linked to another donor account.",
+            });
+        }
+
         if (existing) {
-            // Update the existing donor record instead of creating a duplicate
-            existing.name  = name  || existing.name;
-            existing.age   = age   || existing.age;
-            existing.bloodGroup    = bloodGroup    || existing.bloodGroup;
-            existing.phone         = phone         || existing.phone;
-            existing.email         = email ? email.toLowerCase().trim() : existing.email;
-            existing.location      = location      || existing.location;
+            existing.name = name || existing.name;
+            existing.age = age || existing.age;
+            existing.bloodGroup = bloodGroup || existing.bloodGroup;
+            existing.phone = normalizedPhone || existing.phone;
+            existing.email = normalizedEmail || existing.email;
+            existing.location = location || existing.location;
             if (validCoordinates) existing.locationCoordinates = validCoordinates;
             existing.lastDonationDate = lastDonationDate
                 ? new Date(lastDonationDate)
                 : existing.lastDonationDate;
-            existing.registeredBy = req.user ? req.user.id : existing.registeredBy;
 
-            await existing.save(); // pre-save hook recalculates eligibility
+            await existing.save();
 
             return res.status(200).json({
                 success: true,
                 message: "Donor profile updated successfully",
-                donor:   existing,
+                donor: existing,
             });
         }
 
