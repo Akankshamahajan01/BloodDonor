@@ -13,6 +13,7 @@ export default function GoogleMapPreview({
   const radiusRef = useRef(null);
   const directionsRef = useRef(null);
   const [mapError, setMapError] = useState("");
+  const [mapReadyVersion, setMapReadyVersion] = useState(0);
 
   useEffect(() => {
     const key = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
@@ -35,6 +36,7 @@ export default function GoogleMapPreview({
         fullscreenControl: true,
       });
       mapRef.current = map;
+      setMapReadyVersion((version) => version + 1);
       directionsRef.current = new window.google.maps.DirectionsRenderer({
         map,
         suppressMarkers: true,
@@ -158,7 +160,7 @@ export default function GoogleMapPreview({
 
       markersRef.current.push(marker);
     });
-  }, [donors, userCoordinates, radiusKm]);
+  }, [donors, userCoordinates, radiusKm, mapReadyVersion]);
 
   return (
     <section style={{ marginTop: 18 }}>
