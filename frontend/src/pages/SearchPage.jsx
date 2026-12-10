@@ -121,6 +121,7 @@ export default function SearchPage() {
   // ── useState: loading flags ───────────────────────────────
   const [loading,    setLoading]    = useState(false);
   const [gpsLoading, setGpsLoading] = useState(false);
+  const [userCoordinates, setUserCoordinates] = useState(null);
 
   // ── useState: error message ───────────────────────────────
   const [error, setError] = useState(null);
@@ -180,17 +181,24 @@ export default function SearchPage() {
     setGpsLoading(true);
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const city = await getCityFromCoords(
-          pos.coords.latitude,
-          pos.coords.longitude
-        );
-        if (city) setForm((prev) => ({ ...prev, location: city }));
-        setGpsLoading(false);
+        try {
+          const { latitude, longitude } = pos.coords;
+          const city = await getCityFromCoords(latitude, longitude);
+          if (city) setForm((prev) => ({ ...prev, location: city }));
+          setUserCoordinates({ lat: latitude, lng: longitude });
+          setError(null);
+        } catch {
+          setUserCoordinates({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+          setError("GPS mil gaya, lekin city detect nahi hui. Nearby search phir bhi available hai.");
+        } finally {
+          setGpsLoading(false);
+        }
       },
       () => {
-        setError("Could not get your location.");
+        setError("Could not get your location. Please allow location permission or enter city manually.");
         setGpsLoading(false);
-      }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   }
 
@@ -226,7 +234,24 @@ export default function SearchPage() {
         } catch { /* continue with local search if backend fails */ }
       }
 
-      // Also fetch from RandomUser API cache
+      // Fetch real eligible donors within 25 km when GPS coordinates are available.
+      if (userCoordinates) {
+        try {
+          const { data } = await api.get("/api/donors/nearby", {
+            params: {
+              lat: userCoordinates.lat,
+              lng: userCoordinates.lng,
+              radiusKm: 25,
+              bloodGroup: selectedGroup,
+            },
+          });
+          backendDonors = [...(data.donors || []), ...backendDonors];
+        } catch (nearbyError) {
+          console.warn("Nearby donor API unavailable:", nearbyError?.response?.data?.message || nearbyError.message);
+        }
+      }
+
+      // Also fetch from RandomUser API cache as a demo fallback.
       const apiDonors = await getDonorsByBloodGroup(selectedGroup);
 
       // Merge + deduplicate (backend donors have priority)
