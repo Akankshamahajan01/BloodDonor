@@ -83,9 +83,11 @@ export default function DonorCard({ donor, nearCity }) {
 
         {/* Action buttons */}
         <div className="donor-card-actions">
-          <a href={`tel:${donor.phone}`} className="btn-call">
-            📞 Call
-          </a>
+          {donor.phone ? (
+            <a href={`tel:${donor.phone}`} className="btn-call">📞 Call</a>
+          ) : (
+            <span className="btn-call" aria-label="Sign in to contact this donor">🔒 Sign in to contact</span>
+          )}
           {/* onClick updates useState → opens modal */}
           <button
             className="btn-details"
