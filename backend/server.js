@@ -11,46 +11,45 @@ const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
 
-// Allowed frontend origins
-const allowedOrigins = (
-    process.env.ALLOWED_ORIGINS || ""
-)
+// Allowed frontend origins (extra ones from .env, comma-separated)
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+
+const isProduction = process.env.NODE_ENV === "production";
+
+// Any localhost / 127.0.0.1 origin on any port (Live Server, Vite, etc.)
+const localOriginRegex = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+function isOriginAllowed(origin) {
+    // No Origin header (curl, Postman, server-to-server)
+    if (!origin) return true;
+    // Page opened directly from disk (file://) sends "null"
+    if (origin === "null" && !isProduction) return true;
+    // Local development: allow every localhost port
+    if (!isProduction && localOriginRegex.test(origin)) return true;
+    // Explicitly allowed origins from .env
+    return allowedOrigins.includes(origin);
+}
 
 // CORS configuration — only ONE CORS middleware
 app.use(
     cors({
         origin: function (origin, callback) {
-            // Allow requests without an Origin header, e.g. curl
-            if (!origin) {
+            if (isOriginAllowed(origin)) {
                 return callback(null, true);
             }
-
-            if (allowedOrigins.includes(origin)) {
-                return callback(null, true);
-            }
-
-            console.error("CORS blocked origin:", origin);
-
-            return callback(
-                new Error("Not allowed by CORS: " + origin)
+            console.error(
+                "CORS blocked origin: " + origin +
+                "  -> add it to ALLOWED_ORIGINS in backend/.env"
             );
+            // false = no CORS headers (browser blocks it) — NOT a 500 error
+            return callback(null, false);
         },
         credentials: true,
-        methods: [
-            "GET",
-            "POST",
-            "PUT",
-            "PATCH",
-            "DELETE",
-            "OPTIONS"
-        ],
-        allowedHeaders: [
-            "Content-Type",
-            "Authorization"
-        ]
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: ["Content-Type", "Authorization"],
     })
 );
 
@@ -88,11 +87,28 @@ app.use((req, res) => {
 // Global error handler
 app.use(errorHandler);
 
-// Connect to MongoDB and start server
+// ── Environment checks ────────────────────────────────────
 const PORT = process.env.PORT || 5000;
+const MONGO_URI =
+    process.env.MONGO_URI || "mongodb://127.0.0.1:27017/bloodconnect";
 
+if (!process.env.JWT_SECRET) {
+    console.error(
+        "\nMissing JWT_SECRET. Create backend/.env (copy .env.example) " +
+        "and set JWT_SECRET to any long random string.\n"
+    );
+    process.exit(1);
+}
+
+if (!process.env.MONGO_URI) {
+    console.warn(
+        "MONGO_URI not set in .env — using local MongoDB: " + MONGO_URI
+    );
+}
+
+// ── Connect to MongoDB, then start server ─────────────────
 mongoose
-    .connect(process.env.MONGO_URI)
+    .connect(MONGO_URI, { serverSelectionTimeoutMS: 10000 })
     .then(() => {
         console.log("MongoDB connected successfully");
 
@@ -103,7 +119,11 @@ mongoose
         });
     })
     .catch((error) => {
-        console.error("MongoDB connection failed:", error.message);
+        console.error("\nMongoDB connection failed:", error.message);
+        console.error(
+            "Fix MONGO_URI in backend/.env (Atlas: also allow your IP in " +
+            "Network Access), or start a local MongoDB server.\n"
+        );
         process.exit(1);
     });
 

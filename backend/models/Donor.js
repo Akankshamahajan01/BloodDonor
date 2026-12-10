@@ -82,15 +82,15 @@ const DonorSchema = new mongoose.Schema(
 DonorSchema.index({ bloodGroup: 1, eligible: 1 });
 DonorSchema.index({ location: 1 });
 
-/* ── Virtual: compute eligibility before saving ─────────── */
-DonorSchema.pre("save", function (next) {
+/* ── Compute eligibility before saving (Mongoose 9: no next) ── */
+DonorSchema.pre("save", function () {
     const COOLDOWN_DAYS = 56;
 
     if (!this.lastDonationDate) {
         this.eligible = true;
         this.nextEligibleDate = null;
         this.daysRemaining = 0;
-        return next();
+        return;
     }
 
     const lastDate = new Date(this.lastDonationDate);
@@ -110,8 +110,6 @@ DonorSchema.pre("save", function (next) {
         const diff = nextDate.getTime() - today.getTime();
         this.daysRemaining = Math.ceil(diff / (1000 * 60 * 60 * 24));
     }
-
-    next();
 });
 
 module.exports = mongoose.model("Donor", DonorSchema);
