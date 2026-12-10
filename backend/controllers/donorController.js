@@ -111,6 +111,8 @@ exports.getDonors = async (req, res, next) => {
         }
 
         if (location) {
+            // Escape user input so it is treated as plain text, not a regular expression.
+            const safeLocation = String(location).replace(/[.*+?^${}()|[\]\\]/g, "\\        if (location) {
             // Case-insensitive partial match
             filter.location = { $regex: location, $options: "i" };
         }
@@ -121,15 +123,29 @@ exports.getDonors = async (req, res, next) => {
         const donors = await Donor.find(filter)
             .sort({ createdAt: -1 })
             .skip(skip)
-            .limit(Number(limit))
+            .limit(Number(limit))");
+            filter.location = { $regex: safeLocation, $options: "i" };
+        }
+
+        const parsedPage = Number.parseInt(page, 10);
+        const parsedLimit = Number.parseInt(limit, 10);
+        const safePage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+        const safeLimit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 100) : 20;
+        const skip = (safePage - 1) * safeLimit;
+        const total = await Donor.countDocuments(filter);
+
+        const donors = await Donor.find(filter)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(safeLimit)
             .select("name age bloodGroup location locationCoordinates eligible nextEligibleDate daysRemaining createdAt avatarUrl");
 
         res.status(200).json({
             success: true,
             count:   donors.length,
             total,
-            page:    Number(page),
-            pages:   Math.ceil(total / Number(limit)),
+            page:    safePage,
+            pages:   Math.ceil(total / safeLimit),
             donors,
         });
     } catch (error) {
