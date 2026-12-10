@@ -447,7 +447,7 @@ export default function SearchPage() {
             </select>
             <small>Distance is calculated only for registered donors who shared GPS coordinates.</small>
           </div>
-          <GoogleMapPreview query={[form.hospital, form.location].filter(Boolean).join(", ")} title="Hospital location" />
+          <GoogleMapPreview query={[form.hospital, form.location].filter(Boolean).join(", ")} title="Hospital and nearby donor locations" donors={donors} />
 
           {/* ── Results Section ── */}
           {/* JSX &&: only render when a search has been performed */}
