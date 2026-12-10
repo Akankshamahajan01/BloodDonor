@@ -123,7 +123,7 @@ exports.getDonors = async (req, res, next) => {
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(safeLimit)
-            .select("name age bloodGroup location locationCoordinates eligible nextEligibleDate daysRemaining createdAt avatarUrl");
+            .select("name age bloodGroup location eligible nextEligibleDate daysRemaining createdAt avatarUrl");
 
         return res.status(200).json({
             success: true,
@@ -242,7 +242,12 @@ exports.getNearbyDonors = async (req, res, next) => {
                 }
             },
             { $limit: 100 },
-            { $addFields: { distanceKm: { $round: [{ $divide: ["$distanceMeters", 1000] }, 1] } } },
+            { $addFields: {
+                distanceKm: { $round: [{ $divide: ["$distanceMeters", 1000] }, 1] },
+                "locationCoordinates.coordinates": {
+                    $map: { input: "$locationCoordinates.coordinates", as: "coordinate", in: { $round: ["$coordinate", 2] } }
+                }
+            } },
             { $project: { __v: 0, distanceMeters: 0, email: 0, phone: 0, registeredBy: 0 } }
         ]);
 
