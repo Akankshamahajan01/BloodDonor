@@ -11,7 +11,7 @@ const app = express();
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
     .split(",").map((origin) => origin.trim()).filter(Boolean);
 const isProduction = process.env.NODE_ENV === "production";
-const localOriginRegex = /^https?:\\/\\/(localhost|127\\.0\\.0\\.1|\\[::1\\])(:\\d+)?$/;
+const localOriginRegex = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 
 function isOriginAllowed(origin) {
     if (!origin) return true;
