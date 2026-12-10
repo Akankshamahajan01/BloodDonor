@@ -165,6 +165,7 @@ export default function DashboardPage() {
             <nav className="db-sid-nav">
               <Link to="/donor"  className="db-sid-link"><span>🩸</span> Donate Blood</Link>
               <Link to="/search" className="db-sid-link"><span>🔍</span> Search Donors</Link>
+              <Link to="/donor/requests" className="db-sid-link"><span>📨</span> Active Requests</Link>
               <Link to="/about"  className="db-sid-link"><span>ℹ️</span> About Us</Link>
             </nav>
 
@@ -222,6 +223,9 @@ export default function DashboardPage() {
               </Link>
               <Link to="/search"  className="btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                 🔍 Search Donors
+              </Link>
+              <Link to="/donor/requests" className="btn-outline" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                📨 View Active Requests
               </Link>
             </div>
           </main>
@@ -324,6 +328,19 @@ export default function DashboardPage() {
                   </div>
                 </div>
                 <span className="badge badge-blood">{r.bloodGroup}</span>
+                <div style={{ width: "100%", fontSize: 13, color: "var(--grey)" }}>
+                  Donor responses: {Array.isArray(r.donorResponses) ? r.donorResponses.length : 0}
+                  {Array.isArray(r.donorResponses) && r.donorResponses.length > 0 && (
+                    <ul style={{ margin: "6px 0 0", paddingLeft: 20 }}>
+                      {r.donorResponses.map((response, index) => (
+                        <li key={`${response.donor || "donor"}-${index}`}>
+                          {response.donorName}: <strong>{response.status}</strong>
+                          {response.message ? ` — ${response.message}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <span
                   className="badge"
                   style={{
