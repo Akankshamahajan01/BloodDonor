@@ -43,6 +43,7 @@ exports.registerDonor = async (req, res, next) => {
             existing.age   = age   || existing.age;
             existing.bloodGroup    = bloodGroup    || existing.bloodGroup;
             existing.phone         = phone         || existing.phone;
+            existing.email         = email ? email.toLowerCase().trim() : existing.email;
             existing.location      = location      || existing.location;
             if (validCoordinates) existing.locationCoordinates = validCoordinates;
             existing.lastDonationDate = lastDonationDate
@@ -193,6 +194,58 @@ exports.getDonorStats = async (req, res, next) => {
                 cities: cities.length,
                 byBloodGroup,
             },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+
+/* =========================================================
+   GET /api/donors/nearby?lat=..&lng=..&radiusKm=10
+   Find eligible donors with saved GeoJSON coordinates.
+========================================================= */
+exports.getNearbyDonors = async (req, res, next) => {
+    try {
+        const lat = Number(req.query.lat);
+        const lng = Number(req.query.lng);
+        const radiusKm = Number(req.query.radiusKm || 10);
+        const bloodGroup = req.query.bloodGroup;
+
+        if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
+            !Number.isFinite(lng) || lng < -180 || lng > 180) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid lat and lng query parameters are required",
+            });
+        }
+        if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 200) {
+            return res.status(400).json({
+                success: false,
+                message: "radiusKm must be greater than 0 and at most 200",
+            });
+        }
+
+        const filter = {
+            eligible: true,
+            locationCoordinates: {
+                $near: {
+                    $geometry: { type: "Point", coordinates: [lng, lat] },
+                    $maxDistance: radiusKm * 1000,
+                },
+            },
+        };
+        if (bloodGroup) filter.bloodGroup = bloodGroup;
+
+        const donors = await Donor.find(filter)
+            .select("-__v")
+            .limit(100);
+
+        res.status(200).json({
+            success: true,
+            count: donors.length,
+            radiusKm,
+            donors,
         });
     } catch (error) {
         next(error);
