@@ -50,6 +50,30 @@ const DonorSchema = new mongoose.Schema(
             trim: true,
             minlength: [2, "Location must be at least 2 characters"],
         },
+        // GeoJSON Point: coordinates must be [longitude, latitude].
+        // Optional for older donor records; required for map-based nearby search.
+        locationCoordinates: {
+            type: {
+                type: String,
+                enum: ["Point"],
+                required: function () {
+                    return Boolean(this.locationCoordinates);
+                },
+            },
+            coordinates: {
+                type: [Number],
+                validate: {
+                    validator: function (value) {
+                        if (!value || value.length === 0) return true;
+                        if (value.length !== 2) return false;
+                        const [longitude, latitude] = value;
+                        return longitude >= -180 && longitude <= 180 &&
+                            latitude >= -90 && latitude <= 90;
+                    },
+                    message: "Coordinates must be [longitude, latitude] within valid ranges",
+                },
+            },
+        },
         lastDonationDate: {
             type: Date,
             default: null,
@@ -66,7 +90,6 @@ const DonorSchema = new mongoose.Schema(
             type: Number,
             default: 0,
         },
-        // Reference to the user who registered as a donor (optional)
         registeredBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
@@ -78,9 +101,10 @@ const DonorSchema = new mongoose.Schema(
     }
 );
 
-/* ── Index for fast blood-group + location queries ───────── */
+/* ── Indexes ─────────────────────────────────────────────── */
 DonorSchema.index({ bloodGroup: 1, eligible: 1 });
 DonorSchema.index({ location: 1 });
+DonorSchema.index({ locationCoordinates: "2dsphere" });
 
 /* ── Compute eligibility before saving (Mongoose 9: no next) ── */
 DonorSchema.pre("save", function () {
