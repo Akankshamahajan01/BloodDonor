@@ -214,40 +214,32 @@ exports.getNearbyDonors = async (req, res, next) => {
 
         if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
             !Number.isFinite(lng) || lng < -180 || lng > 180) {
-            return res.status(400).json({
-                success: false,
-                message: "Valid lat and lng query parameters are required",
-            });
+            return res.status(400).json({ success: false, message: "Valid lat and lng query parameters are required" });
         }
         if (!Number.isFinite(radiusKm) || radiusKm <= 0 || radiusKm > 200) {
-            return res.status(400).json({
-                success: false,
-                message: "radiusKm must be greater than 0 and at most 200",
-            });
+            return res.status(400).json({ success: false, message: "radiusKm must be greater than 0 and at most 200" });
         }
 
-        const filter = {
-            eligible: true,
-            locationCoordinates: {
-                $near: {
-                    $geometry: { type: "Point", coordinates: [lng, lat] },
-                    $maxDistance: radiusKm * 1000,
-                },
+        const query = { eligible: true };
+        if (bloodGroup) query.bloodGroup = bloodGroup;
+        const donors = await Donor.aggregate([
+            {
+                $geoNear: {
+                    near: { type: "Point", coordinates: [lng, lat] },
+                    key: "locationCoordinates",
+                    distanceField: "distanceMeters",
+                    maxDistance: radiusKm * 1000,
+                    spherical: true,
+                    query
+                }
             },
-        };
-        if (bloodGroup) filter.bloodGroup = bloodGroup;
+            { $limit: 100 },
+            { $addFields: { distanceKm: { $round: [{ $divide: ["$distanceMeters", 1000] }, 1] } } },
+            { $project: { __v: 0, distanceMeters: 0 } }
+        ]);
 
-        const donors = await Donor.find(filter)
-            .select("-__v")
-            .limit(100);
-
-        res.status(200).json({
-            success: true,
-            count: donors.length,
-            radiusKm,
-            donors,
-        });
+        return res.status(200).json({ success: true, count: donors.length, radiusKm, donors });
     } catch (error) {
-        next(error);
+        return next(error);
     }
 };
