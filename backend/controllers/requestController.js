@@ -6,7 +6,11 @@ exports.getRequests=async(req,res,next)=>{try{const filter={requestedBy:req.user
 
 exports.getOpenRequests = async (req, res, next) => {
     try {
-        const requests = await BloodRequest.find({ status: "active" })
+        const donor = await Donor.findOne({ registeredBy: req.user.id }).select("bloodGroup eligible");
+        if (!donor || !donor.eligible) {
+            return res.json({ success: true, count: 0, requests: [], message: "Register as an eligible donor to view compatible requests." });
+        }
+        const requests = await BloodRequest.find({ status: "active", bloodGroup: { $in: Object.keys(COMPAT).filter(group => compatible(donor.bloodGroup, group)) } })
             .sort({ createdAt: -1 })
             .limit(100)
             .select("patientName bloodGroup units urgency hospital location status createdAt donorResponses");
