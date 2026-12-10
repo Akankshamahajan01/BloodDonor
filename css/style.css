@@ -9197,3 +9197,8 @@ footer:not(.site-footer) .footer-copy {
 @media (max-width: 500px) {
     .fp-body { padding: 16px 16px 20px; }
 }
+
+/* Make the HTML hidden attribute always win over display: flex */
+[hidden] {
+    display: none !important;
+}

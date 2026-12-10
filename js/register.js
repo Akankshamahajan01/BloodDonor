@@ -95,7 +95,7 @@ registerForm.addEventListener("submit", async function (event) {
     } catch (err) {
         showRegisterMessage(
             "error",
-            "Could not connect to the server. Please try again."
+            describeApiError(err)
         );
         console.error("Register error:", err);
     }

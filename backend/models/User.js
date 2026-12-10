@@ -42,13 +42,12 @@ const UserSchema = new mongoose.Schema(
     }
 );
 
-/* ── Hash password before saving ────────────────────────── */
-UserSchema.pre("save", async function (next) {
+/* ── Hash password before saving (Mongoose 9: no next) ──── */
+UserSchema.pre("save", async function () {
     // Only hash if the password field was modified
-    if (!this.isModified("password")) return next();
+    if (!this.isModified("password")) return;
     const salt = await bcrypt.genSalt(10);
     this.password = await bcrypt.hash(this.password, salt);
-    next();
 });
 
 /* ── Instance method: compare plain password with hash ─── */

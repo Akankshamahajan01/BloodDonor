@@ -101,7 +101,7 @@ donorForm.addEventListener("submit", async function (event) {
         donorForm.reset();
 
     } catch (err) {
-        showResult("error", "Could not connect to the server. Please try again.");
+        showResult("error", describeApiError(typeof err !== "undefined" ? err : null));
         console.error("Donor registration error:", err);
     }
 });

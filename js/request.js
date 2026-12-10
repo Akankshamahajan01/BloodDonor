@@ -103,7 +103,7 @@ requestForm.addEventListener("submit", async function (event) {
         window.location.href = "matches.html";
 
     } catch (err) {
-        alert("Could not connect to the server. Please try again.");
+        alert(describeApiError(typeof err !== "undefined" ? err : null));
         console.error("Request error:", err);
     }
 });

@@ -63,7 +63,7 @@ loginForm.addEventListener("submit", async function (event) {
     } catch (err) {
         showLoginMessage(
             "error",
-            "Could not connect to the server. Please try again."
+            describeApiError(err)
         );
         console.error("Login error:", err);
     }

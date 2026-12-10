@@ -1,14 +1,25 @@
 /* =========================================================
    BLOODCONNECT — API CONFIG
-   Change API_BASE_URL to your deployed backend URL
-   before submitting / after deploying.
+   Local (Live Server, localhost, file://) -> backend on port 5000
+   Deployed site -> set PRODUCTION_API_URL to your Render/Railway URL
 ========================================================= */
 
 const CONFIG = (function () {
 
-    // ── Replace this with your Render / Railway deployed URL ──
+    // After deploying the backend, put its URL here (no trailing slash)
     // Example: "https://bloodconnect-api.onrender.com"
-    const API_BASE_URL = "http://localhost:5000";
+    const PRODUCTION_API_URL = "";
+
+    const host = window.location.hostname;
+    const isLocal =
+        host === "" ||                 // file://
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "[::1]";
+
+    const API_BASE_URL = isLocal
+        ? "http://localhost:5000"
+        : PRODUCTION_API_URL;
 
     return {
         API_BASE_URL: API_BASE_URL,
@@ -25,3 +36,16 @@ const CONFIG = (function () {
     };
 
 })();
+
+/* Turns any failure into a clear, helpful message */
+function describeApiError(err) {
+    if (!CONFIG.API_BASE_URL) {
+        return "Backend URL is not configured. Set PRODUCTION_API_URL in js/config.js.";
+    }
+    if (err && err.name === "SyntaxError") {
+        return "The server sent an unexpected response. Check that " +
+               CONFIG.API_BASE_URL + " is your BloodConnect backend.";
+    }
+    return "Cannot reach the server at " + CONFIG.API_BASE_URL +
+           ". Make sure the backend is running (cd backend && npm run dev).";
+}
