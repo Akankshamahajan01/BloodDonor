@@ -14,6 +14,7 @@ exports.retryMyNotification = async (req, res, next) => {
     const notification = await Notification.findOne({ _id: req.params.id, recipientUser: req.user.id });
     if (!notification) return res.status(404).json({ success: false, message: "Notification not found." });
     if (notification.status !== "failed") return res.status(409).json({ success: false, message: "Only failed notifications can be retried." });
+    if (notification.attempts >= 5) return res.status(409).json({ success: false, message: "Maximum of 5 delivery attempts has been reached." });
     const result = await retryNotification(notification);
     return res.json({ success: true, message: result === "sent" ? "Notification sent successfully." : result === "failed" ? "Delivery failed again. Check provider credentials." : "Notification could not be sent; check configuration.", status: result });
   } catch (error) { return next(error); }
