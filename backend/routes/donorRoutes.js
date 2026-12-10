@@ -11,7 +11,7 @@ const protect          = require("../middleware/protect");
 // GET  /api/donors/stats          — Aggregate stats (public)
 router.get("/stats",    donorController.getDonorStats);
 
-// GET  /api/donors/nearby         — Find eligible donors within a radius (public)
+// GET  /api/donors/nearby         — Find eligible donors within a radius (authenticated)
 router.get("/nearby", protect, donorController.getNearbyDonors);
 
 // GET  /api/donors/search         — Search donors (public)
