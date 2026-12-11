@@ -1,0 +1,14 @@
+.DS_Store
+.vercel
+node_modules
+backend/node_modules
+backend/.env
+frontend/node_modules
+frontend/dist
+CE1/node_modules
+CE2/node_modules
+CE2/.env
+FE/node_modules
+FE/dist
+FE/.env
+*.env
