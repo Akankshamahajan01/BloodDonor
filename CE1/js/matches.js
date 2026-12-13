@@ -159,13 +159,19 @@ function calculateMatchScore(donor, request) {
    OPEN MODAL
 ========================================================= */
 function openDonorModal(donorId, request) {
+    var donors = [];
     var stored = localStorage.getItem("bloodConnectDonors");
-    if (!stored) return;
-
-    var donors;
-    try { donors = JSON.parse(stored); } catch (e) { return; }
+    if (stored) {
+        try { donors = JSON.parse(stored) || []; } catch (e) { donors = []; }
+    }
 
     var donor = donors.find(function (d) { return String(d.id) === String(donorId); });
+    if (!donor && storedMatches) {
+        try {
+            var currentMatches = JSON.parse(storedMatches) || [];
+            donor = currentMatches.find(function (d) { return String(d.id || d._id) === String(donorId); });
+        } catch (e) { donor = null; }
+    }
     if (!donor) return;
 
     var score = calculateMatchScore(donor, request);

@@ -59,8 +59,14 @@ function logoutUser() {
         "bloodConnectCurrentUser"
     );
 
+    localStorage.removeItem(
+        "bloodConnectToken"
+    );
+
     window.location.href =
-        "../index.html";
+        window.location.pathname.includes("/pages/")
+            ? "../index.html"
+            : "index.html";
 
 }
 

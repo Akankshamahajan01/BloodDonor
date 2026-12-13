@@ -472,9 +472,9 @@ export default function SearchPage() {
                 <div className="donor-cards-grid">
                   {/* DonorCard: donor object + nearCity passed as props */}
                   {donors.map((d) => (
-                    <div>
+                    <div key={d._id || d.id}>
                       {Number.isFinite(d.distanceKm) && <p style={{ fontSize: 13, fontWeight: 700, color: "#0f766e", marginBottom: 6 }}>📍 {d.distanceKm} km away</p>}
-                      <DonorCard key={d._id || d.id} donor={d} nearCity={form.location} />
+                      <DonorCard donor={d} nearCity={form.location} />
                     </div>
                   ))}
                 </div>
