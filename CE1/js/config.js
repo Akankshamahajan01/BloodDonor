@@ -47,5 +47,5 @@ function describeApiError(err) {
                CONFIG.API_BASE_URL + " is your BloodConnect backend.";
     }
     return "Cannot reach the server at " + CONFIG.API_BASE_URL +
-           ". Make sure the backend is running (cd backend && npm run dev).";
+           ". Make sure the backend is running (cd CE2 && npm run dev).";
 }

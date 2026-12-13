@@ -555,7 +555,7 @@
 
                     '  <div class="rq-card-footer">',
                     '    <span class="rq-date">' + fmtDate(req.createdAt) + '</span>',
-                    '    <button class="rq-matches-btn" data-req-id="' + req.id + '">',
+                    '    <button class="rq-matches-btn" data-req-id="' + (req.id || req._id) + '">',
                     '      View Matches →',
                     '    </button>',
                     '  </div>',
@@ -568,7 +568,7 @@
             grid.querySelectorAll(".rq-matches-btn").forEach(function(btn) {
                 btn.addEventListener("click", function() {
                     var reqId = btn.getAttribute("data-req-id");
-                    var req   = allRequests.find(function(r){ return String(r.id) === String(reqId); });
+                    var req   = allRequests.find(function(r){ return String(r.id || r._id) === String(reqId); });
                     if (!req) return;
 
                     /* find matching donors */

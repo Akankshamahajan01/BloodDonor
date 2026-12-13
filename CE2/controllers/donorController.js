@@ -113,7 +113,7 @@ exports.getDonors = async (req, res, next) => {
         }
         if (location) {
             // Treat user input as literal text, not a regular expression.
-            const safeLocation = String(location).replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
+            const safeLocation = String(location).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             filter.location = { $regex: safeLocation, $options: "i" };
         }
 

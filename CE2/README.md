@@ -7,24 +7,34 @@ Node.js + Express + MongoDB backend following **MVC Architecture**.
 ## Project Structure
 
 ```
-backend/
+CE2/
 ├── controllers/
 │   ├── authController.js       ← Register, Login, Get Me
-│   ├── donorController.js      ← Donor CRUD + Search + Stats
-│   └── requestController.js   ← Blood Requests + Matching
+│   ├── donorController.js      ← Donor CRUD + Search + Stats + Nearby
+│   ├── notificationController.js ← Notification history + retry
+│   └── requestController.js    ← Blood Requests + Matching + Responses
 ├── middleware/
 │   ├── protect.js              ← JWT authentication guard
-│   └── errorHandler.js        ← Global error handler
+│   └── errorHandler.js         ← Global error handler
 ├── models/
 │   ├── User.js                 ← User schema (bcrypt hashing)
-│   ├── Donor.js                ← Donor schema (eligibility logic)
-│   └── BloodRequest.js        ← Blood request schema
+│   ├── Donor.js                ← Donor schema (eligibility logic + 2dsphere)
+│   ├── BloodRequest.js         ← Blood request schema
+│   └── Notification.js         ← Notification audit log schema
 ├── routes/
 │   ├── authRoutes.js
 │   ├── donorRoutes.js
+│   ├── notificationRoutes.js
 │   └── requestRoutes.js
+├── services/
+│   ├── donorMatching.js        ← Blood group compatibility & match scoring
+│   └── notifications.js        ← Email & SMS notifications
+├── tests/
+│   ├── donorMatching.test.js
+│   └── mongoIntegration.test.js
 ├── .env                        ← Environment variables (not committed)
 ├── .env.example                ← Template for .env
+├── app.js                      ← Express application setup
 ├── server.js                   ← Entry point
 └── package.json
 ```
@@ -35,7 +45,7 @@ backend/
 
 ### 1. Install dependencies
 ```bash
-cd backend
+cd CE2
 npm install
 ```
 
@@ -165,7 +175,7 @@ Content-Type: application/json
 
 1. Push the repo to GitHub
 2. Go to [render.com](https://render.com) → New → Web Service
-3. Connect your repo, set **Root Directory** to `backend`
+3. Connect your repo, set **Root Directory** to `CE2`
 4. Set **Build Command**: `npm install`
 5. Set **Start Command**: `npm start`
 6. Add all environment variables from `.env`
@@ -179,7 +189,7 @@ Content-Type: application/json
 | Layer | Responsibility |
 |-------|---------------|
 | **Model** | Mongoose schemas with validation and business logic (eligibility, hashing) |
-| **View** | Frontend HTML/JS (in `/pages` and `/js` folders) |
+| **View** | Frontend UI in `../CE1` (HTML/CSS/JS) and `../FE` (React) |
 | **Controller** | Express route handler functions in `/controllers` |
 | **Routes** | URL definitions that map to controller functions |
 | **Middleware** | JWT auth guard and global error handler |
@@ -188,5 +198,3 @@ Content-Type: application/json
 ## Additional services
 
 The notification routes are mounted at `/api/notifications`. Email and SMS require SMTP and Twilio environment variables respectively. The nearby donor endpoint is authenticated and requires saved GPS coordinates on donor profiles.
-
-For a complete two-service Render setup, prefer the repository-root `render.yaml` Blueprint. It defines the API and React static site together. Never commit real credentials.
