@@ -1,145 +1,341 @@
-import { useEffect, useRef, useState } from "react";
 
-export default function GoogleMapPreview({ query, title = "Nearby donors map", donors = [], userCoordinates = null, radiusKm = 10 }) {
+import { useEffect, useRef } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+
+export default function GoogleMapPreview({
+  query,
+  title = "Hospital and nearby donor locations",
+  donors = [],
+  userCoordinates = null,
+  radiusKm = 10,
+}) {
   const mapElement = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
   const hospitalMarkerRef = useRef(null);
+  const userMarkerRef = useRef(null);
   const radiusRef = useRef(null);
-  const directionsRef = useRef(null);
-  const [mapError, setMapError] = useState("");
-  const [mapReadyVersion, setMapReadyVersion] = useState(0);
 
+  // Create map once
   useEffect(() => {
-    const key = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
-    if (!key || !mapElement.current) {
-      setMapError("Google Maps API key missing. Add VITE_GOOGLE_MAPS_API_KEY to frontend/.env.");
-      return undefined;
-    }
-    let cancelled = false;
-    let initialized = false;
-    const callbackName = "__bloodConnectGoogleMapsReady";
-    const initialize = () => {
-      if (cancelled || initialized || !window.google?.maps || !mapElement.current) return;
-      initialized = true;
-      const map = new window.google.maps.Map(mapElement.current, {
-        center: { lat: 20.5937, lng: 78.9629 }, zoom: 5,
-        mapTypeControl: false, streetViewControl: false, fullscreenControl: true,
-      });
-      mapRef.current = map;
-      directionsRef.current = new window.google.maps.DirectionsRenderer({ map, suppressMarkers: true });
-      setMapError("");
-      setMapReadyVersion((version) => version + 1);
-    };
+    if (!mapElement.current || mapRef.current) return;
 
-    if (window.google?.maps) initialize();
-    else {
-      const existingScript = document.querySelector('script[data-bloodconnect-google-maps="true"]');
-      if (existingScript) {
-        existingScript.addEventListener("load", initialize, { once: true });
-        existingScript.addEventListener("error", () => {
-          if (!cancelled) setMapError("Google Maps failed to load. Check API key, billing and Maps JavaScript API.");
-        }, { once: true });
-      } else {
-        window[callbackName] = initialize;
-        const script = document.createElement("script");
-        script.dataset.bloodconnectGoogleMaps = "true";
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=${callbackName}`;
-        script.async = true;
-        script.defer = true;
-        script.onerror = () => {
-          if (!cancelled) setMapError("Google Maps failed to load. Check API key, billing and Maps JavaScript API.");
-        };
-        document.head.appendChild(script);
+    const map = L.map(mapElement.current, {
+      zoomControl: true,
+      scrollWheelZoom: true,
+    }).setView([20.5937, 78.9629], 5);
+
+    L.tileLayer(
+      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {
+        maxZoom: 19,
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       }
-    }
+    ).addTo(map);
+
+    mapRef.current = map;
+
     return () => {
-      cancelled = true;
-      if (window[callbackName] === initialize) delete window[callbackName];
+      map.remove();
+      mapRef.current = null;
     };
   }, []);
 
+  // Hospital / search location
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !window.google?.maps) return;
+
+    if (!map) return;
+
+    let cancelled = false;
+
     if (hospitalMarkerRef.current) {
-      hospitalMarkerRef.current.setMap(null);
+      map.removeLayer(hospitalMarkerRef.current);
       hospitalMarkerRef.current = null;
     }
-    if (!query) return undefined;
-    let active = true;
-    new window.google.maps.Geocoder().geocode({ address: query }, (results, status) => {
-      if (!active || status !== "OK" || !results?.[0]) return;
-      const place = results[0].geometry.location;
-      hospitalMarkerRef.current = new window.google.maps.Marker({
-        map, position: place, title: "Hospital / search location", label: "H",
-      });
-      if (!userCoordinates) { map.setCenter(place); map.setZoom(12); }
-    });
-    return () => { active = false; };
-  }, [query, mapReadyVersion, userCoordinates]);
 
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !window.google?.maps) return;
-    markersRef.current.forEach((marker) => marker.setMap(null));
-    markersRef.current = [];
-    if (radiusRef.current) { radiusRef.current.setMap(null); radiusRef.current = null; }
+    if (!query) return;
 
-    if (userCoordinates) {
-      const center = { lat: Number(userCoordinates.lat), lng: Number(userCoordinates.lng) };
-      if (Number.isFinite(center.lat) && Number.isFinite(center.lng)) {
-        radiusRef.current = new window.google.maps.Circle({
-          map, center, radius: Number(radiusKm) * 1000,
-          fillColor: "#2563eb", fillOpacity: 0.08,
-          strokeColor: "#2563eb", strokeOpacity: 0.65, strokeWeight: 1,
+    async function findHospital() {
+      try {
+        const url =
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
+
+        const response = await fetch(url, {
+          headers: {
+            "Accept-Language": "en",
+          },
         });
-        map.setCenter(center);
-        map.setZoom(11);
+
+        if (!response.ok) {
+          throw new Error("Location search failed");
+        }
+
+        const results = await response.json();
+
+        if (cancelled || !results.length) return;
+
+        const place = results[0];
+
+        const lat = Number(place.lat);
+        const lng = Number(place.lon);
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        const hospitalIcon = L.divIcon({
+          className: "bloodconnect-map-icon",
+          html: `
+            <div style="
+              background:#c62828;
+              color:white;
+              width:36px;
+              height:36px;
+              border-radius:50%;
+              display:flex;
+              align-items:center;
+              justify-content:center;
+              font-weight:bold;
+              font-size:15px;
+              border:3px solid white;
+              box-shadow:0 2px 8px #777;
+            ">H</div>
+          `,
+          iconSize: [36, 36],
+          iconAnchor: [18, 18],
+        });
+
+        hospitalMarkerRef.current = L.marker(
+          [lat, lng],
+          { icon: hospitalIcon }
+        )
+          .addTo(map)
+          .bindPopup("<b>Hospital / Search Location</b>");
+
+        if (!userCoordinates) {
+          map.setView([lat, lng], 13);
+        }
+      } catch (error) {
+        console.error("Hospital location error:", error);
       }
     }
 
+    findHospital();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [query, userCoordinates]);
+
+  // User GPS location and radius circle
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    if (radiusRef.current) {
+      map.removeLayer(radiusRef.current);
+      radiusRef.current = null;
+    }
+
+    if (userMarkerRef.current) {
+      map.removeLayer(userMarkerRef.current);
+      userMarkerRef.current = null;
+    }
+
+    if (!userCoordinates) return;
+
+    const lat = Number(userCoordinates.lat);
+    const lng = Number(userCoordinates.lng);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    const userIcon = L.divIcon({
+      className: "bloodconnect-map-icon",
+      html: `
+        <div style="
+          background:#2563eb;
+          color:white;
+          width:38px;
+          height:38px;
+          border-radius:50%;
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          border:3px solid white;
+          box-shadow:0 2px 8px #777;
+          font-size:17px;
+        ">📍</div>
+      `,
+      iconSize: [38, 38],
+      iconAnchor: [19, 19],
+    });
+
+    userMarkerRef.current = L.marker(
+      [lat, lng],
+      { icon: userIcon }
+    )
+      .addTo(map)
+      .bindPopup("<b>Your Current Location</b>");
+
+    radiusRef.current = L.circle([lat, lng], {
+      radius: Number(radiusKm) * 1000,
+      color: "#2563eb",
+      fillColor: "#2563eb",
+      fillOpacity: 0.08,
+      weight: 2,
+    }).addTo(map);
+
+    map.setView([lat, lng], 11);
+
+  }, [userCoordinates, radiusKm]);
+
+  // Registered donor markers
+  useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map) return;
+
+    markersRef.current.forEach((marker) => {
+      map.removeLayer(marker);
+    });
+
+    markersRef.current = [];
+
     donors.forEach((donor) => {
       const coords = donor.locationCoordinates?.coordinates;
+
       if (!Array.isArray(coords) || coords.length !== 2) return;
-      const position = { lat: Number(coords[1]), lng: Number(coords[0]) };
-      if (!Number.isFinite(position.lat) || !Number.isFinite(position.lng)) return;
-      const marker = new window.google.maps.Marker({
-        map, position, title: donor.name || "Blood donor", label: donor.bloodGroup || "D",
+
+      // MongoDB GeoJSON uses [longitude, latitude]
+      const lat = Number(coords[1]);
+      const lng = Number(coords[0]);
+
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const bloodGroup = String(donor.bloodGroup || "D")
+        .replace(/[&<>"']/g, "");
+
+      const donorIcon = L.divIcon({
+        className: "bloodconnect-map-icon",
+        html: `
+          <div style="
+            background:#c62828;
+            color:white;
+            min-width:38px;
+            height:38px;
+            padding:0 5px;
+            border-radius:50%;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-size:12px;
+            font-weight:bold;
+            border:3px solid white;
+            box-shadow:0 2px 8px #777;
+          ">${bloodGroup}</div>
+        `,
+        iconSize: [42, 42],
+        iconAnchor: [21, 21],
       });
-      const safeText = (value) => String(value || "").replace(/[&<>"']/g, (character) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-      })[character]);
-      const info = new window.google.maps.InfoWindow({
-        content: `<div><strong>${safeText(donor.name || "Blood donor")}</strong><br/>${safeText(donor.bloodGroup)}<br/>${safeText(donor.location)}${Number.isFinite(Number(donor.distanceKm)) ? `<br/>${Number(donor.distanceKm)} km away` : ""}</div>`,
-      });
-      marker.addListener("click", () => {
-        info.open({ map, anchor: marker });
-        if (userCoordinates && window.google.maps.DirectionsService) {
-          new window.google.maps.DirectionsService().route({
-            origin: { lat: Number(userCoordinates.lat), lng: Number(userCoordinates.lng) },
-            destination: position, travelMode: window.google.maps.TravelMode.DRIVING,
-          }, (result, status) => {
-            if (status === "OK") directionsRef.current?.setDirections(result);
-          });
-        }
-      });
+
+      const marker = L.marker(
+        [lat, lng],
+        { icon: donorIcon }
+      ).addTo(map);
+
+      const popup = document.createElement("div");
+
+      const heading = document.createElement("strong");
+      heading.textContent = donor.name || "Blood Donor";
+
+      const group = document.createElement("p");
+      group.textContent = `Blood Group: ${donor.bloodGroup || "Unknown"}`;
+
+      const location = document.createElement("p");
+      location.textContent = `Location: ${donor.location || "Unknown"}`;
+
+      popup.append(heading, group, location);
+
+      if (
+        donor.distanceKm !== undefined &&
+        Number.isFinite(Number(donor.distanceKm))
+      ) {
+        const distance = document.createElement("p");
+        distance.textContent = `${Number(donor.distanceKm)} km away`;
+        popup.appendChild(distance);
+      }
+
+      if (userCoordinates) {
+        const link = document.createElement("a");
+
+        link.textContent = "Get Driving Directions";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+
+        link.href =
+          `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${Number(userCoordinates.lat)},${Number(userCoordinates.lng)};${lat},${lng}`;
+
+        popup.appendChild(link);
+      }
+
+      marker.bindPopup(popup);
+
       markersRef.current.push(marker);
     });
-  }, [donors, userCoordinates, radiusKm, mapReadyVersion]);
+
+  }, [donors, userCoordinates]);
 
   return (
     <section style={{ marginTop: 18 }}>
       <h3>{title}</h3>
-      {mapError && <p role="status" style={{ color: "#b45309" }}>{mapError}</p>}
-      <div ref={mapElement} role="region" aria-label="Interactive map showing hospital and donor locations"
-        style={{ width: "100%", height: 360, borderRadius: 12, background: "#eef2f7" }} />
+
+      <div
+        ref={mapElement}
+        role="region"
+        aria-label="Interactive map showing hospitals and blood donors"
+        style={{
+          width: "100%",
+          height: 420,
+          borderRadius: 12,
+          overflow: "hidden",
+          background: "#eef2f7",
+          zIndex: 1,
+        }}
+      />
+
+      <div
+        style={{
+          display: "flex",
+          gap: 18,
+          flexWrap: "wrap",
+          marginTop: 12,
+          fontSize: 13,
+          color: "#475569",
+        }}
+      >
+        <span>🔴 Registered Donor</span>
+        <span>🔵 Your Location</span>
+        <span>🔴 H = Hospital</span>
+      </div>
+
       <p style={{ fontSize: 13, color: "#64748b" }}>
-        Donor markers appear for registered donors who shared GPS coordinates.
-        Select a marker to view donor details and driving directions from your GPS location.
-        A circle shows your selected search radius.
+        Donor markers appear for registered donors who shared
+        GPS coordinates. Select a marker to view donor details
+        and driving directions. The blue circle represents
+        your selected search radius.
       </p>
-      {query && <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">Open location in Google Maps</a>}
+
+      {query && (
+        <a
+          href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(query)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open location in OpenStreetMap
+        </a>
+      )}
     </section>
   );
 }
